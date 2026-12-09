@@ -1,0 +1,19 @@
+{
+  "name": "Lenlang — live voice language practice",
+  "short_name": "Lenlang",
+  "description": "Practise speaking a new language in live voice conversations with an AI companion.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07060f",
+  "theme_color": "#07060f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
