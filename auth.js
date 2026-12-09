@@ -157,7 +157,7 @@ function renderAccountState() {
   }
   window.lenlangClient = client;
   window.lenlangCurrentUser = currentUser;
-  window.dispatchEvent(new CustomEvent("lenlang:auth", { detail: { user: currentUser } }));
+  setTimeout(() => window.dispatchEvent(new CustomEvent("lenlang:auth", { detail: { user: currentUser } })), 0);
 }
 
 async function ensureProfile(user, displayName) {
