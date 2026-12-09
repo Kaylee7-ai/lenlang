@@ -16,6 +16,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Validate frontend JavaScript syntax
+        run: |
+          node --check app.js
+          node --check supabase-config.js
+          node --input-type=module --check < auth.js
+      - name: Check database security guardrails
+        run: |
+          grep -q 'enable row level security' supabase/migrations/202612090001_initial_schema.sql
+          grep -q 'transcript_requires_consent' supabase/migrations/202612090001_initial_schema.sql
+          grep -q 'daily_usage' supabase/migrations/202612090001_initial_schema.sql
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
