@@ -793,12 +793,12 @@ function topicsFor(script, goal) {
   return topics;
 }
 
-export function chooseTopic({ language, goal, turnIndex }) {
+export function chooseTopic({ language, goal, level, turnIndex }) {
   const script = SCRIPTS[language];
   if (!script) return null;
   const topics = topicsFor(script, goal);
   const topic = topics[Math.floor(turnIndex / 3) % topics.length];
-  const prompts = topic.prompts[tierForLevel(arguments[0]?.level)] || topic.prompts.simple;
+  const prompts = topic.prompts[tierForLevel(level)] || topic.prompts.simple;
   const prompt = prompts[turnIndex % prompts.length];
   return { topic, prompt };
 }
