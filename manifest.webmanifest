@@ -1,7 +1,7 @@
 {
-  "name": "LenLang Language Practice",
-  "short_name": "LenLang",
-  "description": "Practise languages through conversation.",
+  "name": "Language Practice (preview)",
+  "short_name": "Practice",
+  "description": "A live voice language-learning project preview.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#090b16",
