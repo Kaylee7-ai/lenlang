@@ -184,7 +184,7 @@ export function createRepos(store) {
         dailyGoalMinutes: 10,
         notifyEmail: false,
         notifyPractice: true,
-        transcriptConsent: true,
+        transcriptConsent: false,
         onboardedAt: null,
       });
     },
