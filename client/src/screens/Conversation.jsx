@@ -530,6 +530,20 @@ export default function Conversation() {
                 Retry
               </button>
               {session ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setTextFallback(true);
+                    setError('');
+                    setErrorHint('');
+                    setPhase('listening');
+                  }}
+                >
+                  <Icon name="text" size={16} /> Type instead
+                </button>
+              ) : null}
+              {session ? (
                 <button type="button" className="btn btn-ghost" onClick={() => endSession('error')}>
                   End and save
                 </button>
