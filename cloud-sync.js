@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 const $=id=>document.getElementById(id);
 const languages=[["es","Spanish"],["fr","French"],["de","German"],["it","Italian"],["pt","Portuguese"],["ja","Japanese"],["ko","Korean"],["zh","Mandarin Chinese"],["en","English"],["ar","Arabic"],["hi","Hindi"],["sw","Swahili"],["tw","Twi"],["ee","Ewe"],["gaa","Ga"],["ha","Hausa"],["yo","Yoruba"]];
 const locale=c=>({es:"es-ES",fr:"fr-FR",de:"de-DE",it:"it-IT",pt:"pt-PT",ja:"ja-JP",ko:"ko-KR",zh:"zh-CN",en:"en-US",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"en-GH",ee:"en-GH",gaa:"en-GH",ha:"ha-NG",yo:"yo-NG"}[c]||"en-US");
-const code=v=>v?.split("-")[0]||"es";let client,user,profile,ready=false,busy=false,cloudWords=new Set();
+const code=v=>({Spanish:"es",French:"fr",German:"de",Italian:"it",Portuguese:"pt","Japanese":"ja","Korean":"ko","Mandarin Chinese":"zh",English:"en",Arabic:"ar",Hindi:"hi",Swahili:"sw",Twi:"tw",Ewe:"ee",Ga:"gaa",Hausa:"ha",Yoruba:"yo"}[v]||v?.split("-")[0]||"es");let client,user,profile,ready=false,busy=false,cloudWords=new Set();
 function onboarding(){
  if($("onboardingLayer"))return;
  const x=document.createElement("div");x.id="onboardingLayer";x.style.cssText="position:fixed;inset:0;z-index:40;background:#050713df;backdrop-filter:blur(14px);display:none;place-items:center;padding:18px";
