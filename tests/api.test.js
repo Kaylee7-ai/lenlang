@@ -52,7 +52,7 @@ async function onboard(cookie, overrides = {}) {
       explanationLanguage: 'en',
       targetLanguage: 'es',
       level: 'beginner',
-      goal: 'conversation',
+      goal: 'everyday',
       personality: 'friendly',
       ...overrides,
     },
@@ -70,6 +70,7 @@ before(async () => {
 });
 
 after(async () => {
+  server.closeAllConnections?.();
   await new Promise((resolve) => server.close(resolve));
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -86,7 +87,7 @@ test('health and catalog expose real configuration state', async () => {
   assert.ok(catalog.data.goals.length >= 8);
   assert.deepEqual(
     catalog.data.personalities.map((p) => p.id).sort(),
-    ['confident', 'curious', 'friendly', 'funny'],
+    ['coach', 'curious', 'friendly', 'funny'],
   );
   assert.ok(['demo', 'live'].includes(catalog.data.voice.mode));
 });
@@ -257,7 +258,7 @@ test('profile settings persist across sign out and back in', async () => {
       targetLanguage: 'fr',
       level: 'intermediate',
       personality: 'curious',
-      correctionPreference: 'after_session',
+      correctionPreference: 'afterwards',
       dailyGoalMinutes: 20,
       notifyPractice: true,
       transcriptConsent: true,
@@ -282,7 +283,7 @@ test('profile settings persist across sign out and back in', async () => {
   const me = await call('/auth/me', { cookie: login.cookie });
   assert.equal(me.data.profile.targetLanguage, 'fr');
   assert.equal(me.data.profile.level, 'intermediate');
-  assert.equal(me.data.profile.correctionPreference, 'after_session');
+  assert.equal(me.data.profile.correctionPreference, 'afterwards');
   assert.equal(me.data.profile.dailyGoalMinutes, 20);
   assert.equal(me.data.profile.transcriptConsent, true);
   assert.equal(me.data.user.displayName, 'Nina P');

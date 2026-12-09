@@ -12,7 +12,7 @@
     "start": "node server/index.js",
     "dev": "node server/index.js",
     "dev:client": "vite",
-    "test": "node --test tests/"
+    "test": "NODE_ENV=test node --test tests/"
   },
   "dependencies": {
     "express": "^5.3.0",
