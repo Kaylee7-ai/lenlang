@@ -1,48 +1,42 @@
-# LenLang — language practice app
+# Language Practice — project preview
 
-A mobile-first first release of the LenLang speaking-practice project.
+This repository is an in-progress application build. The final product name and brand are intentionally undecided.
 
-## Included in this release
-- Responsive dashboard and mobile bottom navigation / desktop sidebar.
-- Speaking studio with explicit start, pause/resume, and end controls.
-- Browser speech recognition (where supported) and speech synthesis for spoken replies.
-- Language, level, topic, and correction-style settings.
-- Vocabulary add, search, and delete.
-- Session history and locally calculated progress.
-- PWA manifest and GitHub Pages deployment workflow.
+## Current implementation
 
-## Important limitations — please read
-This release is a functional frontend starter, **not yet the complete product in the supplied specification**.
+- Responsive dark interface with home, practice, vocabulary, progress and profile views.
+- Browser speech-recognition and speech-synthesis prototype for supported browsers.
+- Local-only vocabulary and session history.
+- Account interface wired to Supabase Auth APIs for registration, sign-in, sign-out and password reset **when configured**.
+- Initial Postgres schema and row-level security policies in `supabase/migrations/`.
 
-The speaking studio uses browser speech recognition and speech synthesis. Its conversation responses are guided starter prompts, not an open-ended generative AI model. Automatic turn-taking depends on browser speech-recognition support and may vary by device/language. There is no real-time AI voice provider connected yet.
+## Important: not production-ready
 
-There is no account registration/login, password recovery, cloud database, server-side access control, transcript cloud storage, subscription system, or server-side rate limiting in this release. Vocabulary and session history are stored in local browser storage on this device and are not synced across devices. The progress minutes are rounded session durations.
+The currently published frontend is still a prototype. The account interface is present, but it cannot create accounts until a Supabase project URL and publishable key are configured. Even after Auth is configured, vocabulary and session history are still stored locally; they have not yet been migrated to authenticated cloud persistence. Private routes are not yet protected by an authenticated app shell.
 
-Do not put an AI provider API key in browser JavaScript or this public repository. A real AI tutor requires a server-side integration with secret environment variables, authenticated session creation, rate limits, and a privacy/consent design. Provider and platform age terms must be checked before choosing services.
+The voice room is not a generative AI tutor. It uses browser speech recognition and speech synthesis with guided, scripted starter responses. There is no real-time AI voice provider, secure voice-session endpoint, server-side usage enforcement, or tested interruption support.
 
-## Run locally
-Run a local web server from the project directory, for example:
-    python -m http.server 8000
-Then open http://localhost:8000. Microphone access generally requires HTTPS or localhost; opening index.html directly may not work.
+Do not claim any of these missing capabilities as complete.
 
-## GitHub Pages deployment
-1. In repository Settings → Pages, select GitHub Actions as the source.
-2. Push to main or manually run the Deploy LenLang workflow.
-3. Wait for the workflow to complete. The Pages URL will appear in the deployment details.
+## Backend setup
 
-The workflow deploys the repository root as a static site. No paid app builder is needed.
+1. Create or connect an eligible Supabase project.
+2. Apply `supabase/migrations/202612090001_initial_schema.sql`.
+3. Put the project URL and publishable key into `supabase-config.js`. These are public client values; never put a service-role/secret key or AI provider key in the browser.
+4. Configure email confirmation and password-reset redirect URLs in Supabase Auth.
+5. Test registration, login, reset, sign-out and row-level security with separate test accounts.
+6. Wire vocabulary, sessions, corrections and profile preferences to authenticated database queries before describing them as cloud-saved.
 
-## Files
-- index.html — application screens
-- styles.css — visual system and responsive layout
-- app.js — navigation, browser voice, vocabulary, and local progress
-- manifest.webmanifest — PWA metadata
-- sw.js — static asset cache for offline shell
-- .github/workflows/deploy.yml — GitHub Pages workflow
+See `supabase/README.md` for the schema and security notes.
 
-## Next build milestones
-1. Add secure authentication and per-user backend data.
-2. Connect an age-appropriate AI voice provider through server-side secrets.
-3. Implement true conversational memory, reliable end-of-speech detection, interruption, and corrections.
-4. Add consent-based transcripts, usage limits, server-side rate limiting, and account controls.
-5. Test all target languages and mobile browsers with real users.
+## Deployment
+
+The GitHub Pages workflow publishes the repository root. GitHub Actions has reported a successful run for the initial deployment. Each subsequent code change still needs a successful deployment run and a browser smoke test before the public site can be called verified.
+
+## Next engineering stages
+
+1. Finish the onboarding and profile experience, and protect authenticated screens.
+2. Replace local-only storage with per-user Supabase persistence.
+3. Add consent-based transcript storage and real correction records.
+4. Implement a server-side voice-provider adapter only after an eligible provider and secure credentials are selected.
+5. Add server-side usage limits, account deletion, security checks and mobile/browser QA.
