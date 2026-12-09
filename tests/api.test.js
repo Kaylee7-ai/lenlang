@@ -64,7 +64,7 @@ async function onboard(cookie, overrides = {}) {
 before(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lenlang-test-'));
   const { app } = createApp({ dataFile: path.join(tmpDir, 'app.json') });
-  server = app.listen(0, '127.0.0.1');
+  server = app.listen(0, '0.0.0.0');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
