@@ -22,6 +22,7 @@ style.textContent = `
 .account-card .account-submit:disabled{opacity:.55;cursor:wait}
 .account-card .account-switch{background:none;border:0;color:#b9aaff;font-size:11px;padding:12px 0}
 .account-card .account-close{position:absolute;right:16px;top:14px;border:0;background:none;color:#aab1c8;font-size:23px}
+.account-password-toggle{border:0;background:none;color:#b9aaff;font-size:10px;padding:5px 0}
 .account-message{min-height:20px;color:#a7e8d0!important}
 .account-status{font-size:10px;color:#9ba4c0;margin-left:10px}
 `;
@@ -68,6 +69,19 @@ const submit = form.querySelector("button[type=submit]");
 const switchBtn = layer.querySelector("#accountSwitch");
 const recoveryBtn = layer.querySelector("#accountRecovery");
 const message = layer.querySelector("#accountMessage");
+for (const input of [form.elements.password, form.elements.passwordConfirm]) {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "account-password-toggle";
+  toggle.textContent = "Show password";
+  toggle.setAttribute("aria-label", "Show or hide password");
+  toggle.addEventListener("click", () => {
+    const reveal = input.type === "password";
+    input.type = reveal ? "text" : "password";
+    toggle.textContent = reveal ? "Hide password" : "Show password";
+  });
+  input.insertAdjacentElement("afterend", toggle);
+}
 let mode = "signup";
 
 function say(text, error = false) {
