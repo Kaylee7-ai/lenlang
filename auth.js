@@ -196,7 +196,11 @@ form.addEventListener("submit", async event => {
     } else if (mode === "signup") {
       const { data, error } = await client.auth.signUp({
         email, password,
-        options: { data: { display_name: displayName } }
+        options: {
+          data: { display_name: displayName },
+          // Return verified users to this GitHub Pages app, not Supabase's default Site URL.
+          emailRedirectTo: window.location.origin + window.location.pathname
+        }
       });
       if (error) throw error;
       if (data.session?.user) {
