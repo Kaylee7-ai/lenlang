@@ -114,6 +114,7 @@ function open() {
 }
 function close() { layer.hidden = true; }
 
+window.addEventListener("lenlang:require-auth", open);
 layer.querySelector(".account-close").addEventListener("click", close);
 layer.addEventListener("click", e => { if (e.target === layer) close(); });
 switchBtn.addEventListener("click", () => setMode(mode === "signup" ? "login" : "signup"));
@@ -155,6 +156,7 @@ function renderAccountState() {
     trigger.onclick = open;
   }
   window.lenlangClient = client;
+  window.lenlangCurrentUser = currentUser;
   window.dispatchEvent(new CustomEvent("lenlang:auth", { detail: { user: currentUser } }));
 }
 
