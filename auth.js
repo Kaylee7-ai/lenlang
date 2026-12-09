@@ -154,6 +154,8 @@ function renderAccountState() {
     status.textContent = "Local-only mode";
     trigger.onclick = open;
   }
+  window.lenlangClient = client;
+  window.dispatchEvent(new CustomEvent("lenlang:auth", { detail: { user: currentUser } }));
 }
 
 async function ensureProfile(user, displayName) {
