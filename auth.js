@@ -40,6 +40,7 @@ layer.innerHTML = `
       <div id="nameField"><label>Display name<input name="displayName" autocomplete="name" maxlength="60" required></label></div>
       <label>Email address<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
+      <label id="confirmField">Confirm password<input name="passwordConfirm" type="password" autocomplete="new-password" minlength="10"></label>
       <button class="account-submit" type="submit">Create account</button>
     </form>
     <button class="account-switch" type="button" id="accountSwitch">Already have an account? Sign in</button>
@@ -62,6 +63,7 @@ if (header) {
 const form = layer.querySelector("#accountForm");
 const nameField = layer.querySelector("#nameField");
 const emailField = form.elements.email.closest("label");
+const confirmField = layer.querySelector("#confirmField");
 const submit = form.querySelector("button[type=submit]");
 const switchBtn = layer.querySelector("#accountSwitch");
 const recoveryBtn = layer.querySelector("#accountRecovery");
@@ -78,6 +80,10 @@ function setMode(next) {
   layer.querySelector('#accountTitle').textContent = titles[next];
   layer.querySelector('.account-intro').textContent = next === 'reset' ? 'A password reset link will be sent if the email is registered.' : next === 'update' ? 'Choose a new password for your account.' : 'Your account will keep your learning profile separate from other users.';
   nameField.hidden = next !== 'signup';
+  emailField.hidden = next === 'update';
+  form.elements.email.required = next !== 'update';
+  confirmField.hidden = next !== 'signup';
+  form.elements.passwordConfirm.required = next === 'signup';
   form.elements.displayName.required = next === 'signup';
   form.elements.password.required = next !== 'reset';
   form.elements.password.closest('label').hidden = next === 'reset';
@@ -155,8 +161,10 @@ form.addEventListener("submit", async event => {
   const email = String(fd.get("email") || "").trim();
   const password = String(fd.get("password") || "");
   const displayName = String(fd.get("displayName") || "").trim();
+  const passwordConfirm = String(fd.get("passwordConfirm") || "");
   if (mode !== 'update' && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return say('Enter a valid email address.', true);
   if (mode === "signup" && displayName.length < 2) return say("Display name must be at least 2 characters.", true);
+  if (mode === "signup" && password !== passwordConfirm) return say("The passwords do not match.", true);
   if (mode !== "reset" && password.length < 10) return say("Use a password with at least 10 characters.", true);
 
   submit.disabled = true;
