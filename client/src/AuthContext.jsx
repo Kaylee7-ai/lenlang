@@ -115,6 +115,7 @@ export function AuthProvider({ children }) {
       finishOnboarding,
       deleteAccount,
       refreshAllowance,
+      refreshSession: load,
     }),
     [state, load, signIn, signUp, signOut, saveProfile, finishOnboarding, deleteAccount, refreshAllowance],
   );
