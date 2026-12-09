@@ -88,6 +88,7 @@ export default function Conversation() {
   const [summary, setSummary] = useState(null);
   const [typed, setTyped] = useState('');
   const [textFallback, setTextFallback] = useState(!SpeechRecognitionCtor);
+  const textFallbackRef = useRef(textFallback);
   const [notice, setNotice] = useState('');
   const [savedWords, setSavedWords] = useState([]);
 
@@ -115,6 +116,10 @@ export default function Conversation() {
   useEffect(() => {
     mutedRef.current = muted;
   }, [muted]);
+
+  useEffect(() => {
+    textFallbackRef.current = textFallback;
+  }, [textFallback]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -204,7 +209,7 @@ export default function Conversation() {
           return;
         }
         setPhase('listening');
-        if (!mutedRef.current) startListening();
+        if (!mutedRef.current && !textFallbackRef.current) startListening();
       } catch (err) {
         if (!mountedRef.current) return;
         setError(err.message);
@@ -327,7 +332,7 @@ export default function Conversation() {
       if (!mountedRef.current) return;
       if (outcome === 'unsupported') setTextFallback(true);
       setPhase('listening');
-      startListening();
+      if (!textFallbackRef.current) startListening();
     } catch (err) {
       if (!mountedRef.current) return;
       setError(err.message);
@@ -367,6 +372,8 @@ export default function Conversation() {
       setInterim('');
       if (stateRef.current === 'listening') setPhase('listening');
     } else if (stateRef.current === 'listening') {
+      setTextFallback(!SpeechRecognitionCtor);
+      textFallbackRef.current = !SpeechRecognitionCtor;
       startListening();
     }
   };
@@ -383,7 +390,7 @@ export default function Conversation() {
       setPhase('paused');
     } else {
       setPhase('listening');
-      if (!muted) startListening();
+      if (!muted && !textFallbackRef.current) startListening();
     }
   };
 
@@ -391,7 +398,11 @@ export default function Conversation() {
     if (session) {
       setPhase('listening');
       setError('');
-      if (!muted) startListening();
+      if (!muted) {
+        setTextFallback(!SpeechRecognitionCtor);
+        textFallbackRef.current = !SpeechRecognitionCtor;
+        startListening();
+      }
     } else {
       startSession();
     }
