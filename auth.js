@@ -73,20 +73,18 @@ function say(text, error = false) {
 }
 function setMode(next) {
   mode = next;
-  layer.querySelector("#accountTitle").textContent = next === "signup" ? "Create your account" : next === "login" ? "Welcome back" : "Reset your password";
-  layer.querySelector(".account-intro").textContent = next === "reset"
-    ? "We'll send a secure password-reset link if the email is registered."
-    : "Your account will keep your learning profile separate from other users.";
-  nameField.hidden = next !== "signup";
-  form.elements.displayName.required = next === "signup";
-  form.elements.password.required = next !== "reset";
-  form.elements.password.hidden = next === "reset";
-  form.elements.password.closest("label").hidden = next === "reset";
-  submit.textContent = next === "signup" ? "Create account" : next === "login" ? "Sign in" : "Send reset link";
-  switchBtn.hidden = next === "reset";
-  switchBtn.textContent = next === "signup" ? "Already have an account? Sign in" : "New here? Create an account";
-  recoveryBtn.hidden = next !== "login";
-  say("");
+  const titles = {signup:'Create your account',login:'Welcome back',reset:'Reset your password',update:'Choose a new password'};
+  layer.querySelector('#accountTitle').textContent = titles[next];
+  layer.querySelector('.account-intro').textContent = next === 'reset' ? 'A password reset link will be sent if the email is registered.' : next === 'update' ? 'Choose a new password for your account.' : 'Your account will keep your learning profile separate from other users.';
+  nameField.hidden = next !== 'signup';
+  form.elements.displayName.required = next === 'signup';
+  form.elements.password.required = next !== 'reset';
+  form.elements.password.closest('label').hidden = next === 'reset';
+  submit.textContent = next === 'signup' ? 'Create account' : next === 'login' ? 'Sign in' : next === 'update' ? 'Update password' : 'Send reset link';
+  switchBtn.hidden = next === 'reset' || next === 'update';
+  switchBtn.textContent = next === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account';
+  recoveryBtn.hidden = next !== 'login';
+  say('');
 }
 function open() {
   layer.hidden = false;
@@ -94,7 +92,7 @@ function open() {
   if (!configured) say("Backend not connected. Account creation is unavailable until Supabase is configured.", true);
 }
 function close() { layer.hidden = true; }
-trigger.addEventListener("click", open);
+
 layer.querySelector(".account-close").addEventListener("click", close);
 layer.addEventListener("click", e => { if (e.target === layer) close(); });
 switchBtn.addEventListener("click", () => setMode(mode === "signup" ? "login" : "signup"));
@@ -104,9 +102,14 @@ if (configured) {
   client = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
     auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
   });
-  client.auth.onAuthStateChange((_event, session) => {
+  client.auth.onAuthStateChange((event, session) => {
     currentUser = session?.user || null;
     renderAccountState();
+    if (event === 'PASSWORD_RECOVERY') {
+      layer.hidden = false;
+      setMode('update');
+      say('Enter a new password for your account.');
+    }
   });
   client.auth.getSession().then(({ data, error }) => {
     if (error) say(error.message, true);
@@ -151,7 +154,7 @@ form.addEventListener("submit", async event => {
   const email = String(fd.get("email") || "").trim();
   const password = String(fd.get("password") || "");
   const displayName = String(fd.get("displayName") || "").trim();
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Enter a valid email address.", true);
+  if (mode !== 'update' && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return say('Enter a valid email address.', true);
   if (mode === "signup" && displayName.length < 2) return say("Display name must be at least 2 characters.", true);
   if (mode !== "reset" && password.length < 10) return say("Use a password with at least 10 characters.", true);
 
@@ -159,7 +162,11 @@ form.addEventListener("submit", async event => {
   submit.textContent = "Please wait…";
   say("");
   try {
-    if (mode === "signup") {
+    if (mode === 'update') {
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw error;
+      say('Password updated successfully.');
+    } else if (mode === "signup") {
       const { data, error } = await client.auth.signUp({
         email, password,
         options: { data: { display_name: displayName } }
@@ -188,7 +195,7 @@ form.addEventListener("submit", async event => {
     say(error.message || "Account request failed. Please try again.", true);
   } finally {
     submit.disabled = false;
-    submit.textContent = mode === "signup" ? "Create account" : mode === "login" ? "Sign in" : "Send reset link";
+    submit.textContent = mode === "signup" ? "Create account" : mode === "login" ? "Sign in" : mode === "update" ? "Update password" : "Send reset link";
   }
 });
 
