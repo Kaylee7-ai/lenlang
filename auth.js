@@ -201,7 +201,7 @@ form.addEventListener("submit", async event => {
   if (mode !== 'update' && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return say('Enter a valid email address.', true);
   if (mode === "signup" && displayName.length < 2) return say("Display name must be at least 2 characters.", true);
   if (mode === "signup" && password !== passwordConfirm) return say("The passwords do not match.", true);
-  if (mode !== "reset" && password.length < 10) return say("Use a password with at least 10 characters.", true);
+  if (mode !== "reset" && mode !== "verify" && password.length < 10) return say("Use a password with at least 10 characters.", true);
 
   submit.disabled = true;
   submit.textContent = "Please wait…";
@@ -250,7 +250,7 @@ form.addEventListener("submit", async event => {
       if (error) throw error;
       say("If the address is registered, a password-reset email will arrive shortly.");
     }
-    form.reset();
+    if (mode !== "verify") form.reset();
   } catch (error) {
     say(error.message || "Account request failed. Please try again.", true);
   } finally {
