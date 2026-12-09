@@ -1,6 +1,6 @@
 # Backend setup (Supabase)
 
-This folder contains the first backend contract for LenLang. The current published site is still a browser-only prototype; these files do not make cloud accounts or cloud storage live until a Supabase project is connected and the frontend is wired to it.
+This folder contains the first backend contract for the application. The published frontend is still a prototype. The account form is wired to Supabase Auth, but account creation is unavailable until a real Supabase project is configured.
 
 ## Database migration
 
@@ -14,7 +14,19 @@ Apply `migrations/202612090001_initial_schema.sql` to a new Supabase project. It
 
 The migration deliberately does not add browser write access to `daily_usage`. Usage counters must be changed only by trusted server-side code. The transcript constraint prevents storing transcript JSON unless explicit consent is recorded.
 
-## Required application configuration
+## Connect Supabase Auth
+
+1. Create or connect a Supabase project.
+2. Apply the migration above.
+3. Copy the project URL and publishable key into `supabase-config.js`.
+4. Configure the site's URL and password-reset redirect URL in Supabase Auth.
+5. Configure email confirmation according to the product's account policy.
+
+The account UI currently implements registration, sign-in, sign-out, email password-reset requests, password updates after recovery, password confirmation and show/hide controls. Profile creation is upserted after a successful session.
+
+The account UI has not yet been tested against a real Supabase project. No credentials are committed.
+
+## Client configuration and secret handling
 
 The browser may receive only:
 - `SUPABASE_URL`
@@ -22,12 +34,14 @@ The browser may receive only:
 
 Never put a Supabase secret/service-role key, AI provider key, or other server secret in `app.js`, HTML, a public GitHub repository, or a `VITE_*` variable.
 
-## Still required before calling this a working backend
+## Still required before this is a working cloud-backed application
 
-1. Connect an eligible Supabase project and apply the migration.
-2. Wire registration, email confirmation, login, recovery, logout, and session refresh to Supabase Auth.
-3. Replace local-only vocabulary and session persistence with authenticated database calls.
-4. Add server-side usage accounting and a real voice-provider adapter.
-5. Test RLS with two separate test accounts, including cross-account read/write denial.
+1. Connect a Supabase project and apply the migration.
+2. Test registration, verification, login, logout and password recovery against the configured project.
+3. Protect private application routes and handle expired sessions.
+4. Replace local-only vocabulary and session history with authenticated database reads/writes.
+5. Add profile preference editing and account deletion.
+6. Add server-side usage accounting and a real voice-provider adapter.
+7. Test RLS with two separate accounts, including cross-account read/write denial.
 
-No credentials are stored in this repository. No account or backend is claimed to be active yet.
+The migration is committed but has not been applied to a live database. No cloud persistence or account functionality is claimed as active yet.
