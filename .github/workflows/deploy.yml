@@ -21,6 +21,7 @@ jobs:
           node --check app.js
           node --check supabase-config.js
           node --input-type=module --check < auth.js
+          node --input-type=module --check < cloud-sync.js
       - name: Check database security guardrails
         run: |
           grep -q 'enable row level security' supabase/migrations/202612090001_initial_schema.sql
