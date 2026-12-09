@@ -164,7 +164,9 @@ test('a demo voice session runs turns, records a correction and saves progress',
   });
   assert.equal(turn.status, 200, JSON.stringify(turn.data));
   assert.ok(turn.data.reply.text.length > 0);
-  assert.ok(Array.isArray(turn.data.corrections));
+  assert.equal(turn.data.turnCount, 1);
+  assert.ok(turn.data.correction === null || typeof turn.data.correction === 'object');
+  assert.equal(typeof turn.data.deferredCorrections, 'boolean');
 
   const foreign = await call('/voice/turn', {
     method: 'POST',
@@ -177,6 +179,7 @@ test('a demo voice session runs turns, records a correction and saves progress',
   assert.equal(ended.status, 200, JSON.stringify(ended.data));
   assert.equal(ended.data.session.id, conversationId);
   assert.ok(ended.data.closing && ended.data.closing.text.length > 0);
+  assert.ok(Array.isArray(ended.data.corrections));
   assert.equal(ended.data.savedTranscript, false, 'transcripts are not stored without consent');
 
   const closed = await call('/voice/turn', { method: 'POST', cookie: account.cookie, body: { conversationId, text: 'still there?' } });
