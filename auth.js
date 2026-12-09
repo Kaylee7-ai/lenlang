@@ -42,10 +42,12 @@ layer.innerHTML = `
       <label>Email address<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
       <label id="confirmField">Confirm password<input name="passwordConfirm" type="password" autocomplete="new-password" minlength="10"></label>
+      <label id="otpField" hidden>Email verification code<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code"></label>
       <button class="account-submit" type="submit">Create account</button>
     </form>
     <button class="account-switch" type="button" id="accountSwitch">Already have an account? Sign in</button>
     <button class="account-switch" type="button" id="accountRecovery">Forgot password?</button>
+    <button class="account-switch" type="button" id="accountResend" hidden>Resend verification code</button>
     <p class="account-message" id="accountMessage" role="status" aria-live="polite"></p>
   </section>`;
 document.body.append(layer);
@@ -65,6 +67,8 @@ const form = layer.querySelector("#accountForm");
 const nameField = layer.querySelector("#nameField");
 const emailField = form.elements.email.closest("label");
 const confirmField = layer.querySelector("#confirmField");
+const otpField = layer.querySelector("#otpField");
+const resendBtn = layer.querySelector("#accountResend");
 const submit = form.querySelector("button[type=submit]");
 const switchBtn = layer.querySelector("#accountSwitch");
 const recoveryBtn = layer.querySelector("#accountRecovery");
@@ -119,6 +123,20 @@ layer.querySelector(".account-close").addEventListener("click", close);
 layer.addEventListener("click", e => { if (e.target === layer) close(); });
 switchBtn.addEventListener("click", () => setMode(mode === "signup" ? "login" : "signup"));
 recoveryBtn.addEventListener("click", () => setMode("reset"));
+resendBtn.addEventListener("click", async () => {
+  const email = String(form.elements.email.value || "").trim();
+  if (!email) return say("Enter your email address first.", true);
+  resendBtn.disabled = true;
+  try {
+    const { error } = await client.auth.resend({ type: "signup", email });
+    if (error) throw error;
+    say("If the account is awaiting verification, a fresh code has been sent. Check your inbox and spam folder.");
+  } catch (error) {
+    say(error.message || "Could not resend the code. Please wait before trying again.", true);
+  } finally {
+    resendBtn.disabled = false;
+  }
+});
 
 if (configured) {
   client = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
@@ -189,7 +207,15 @@ form.addEventListener("submit", async event => {
   submit.textContent = "Please wait…";
   say("");
   try {
-    if (mode === 'update') {
+    if (mode === "verify") {
+      const token = String(fd.get("otp") || "").trim();
+      if (!/^\\d{6}$/.test(token)) throw new Error("Enter the 6-digit code from your email.");
+      const { data, error } = await client.auth.verifyOtp({ email, token, type: "email" });
+      if (error) throw error;
+      if (data.user) await ensureProfile(data.user);
+      say("Email verified. Your account is ready.");
+      setTimeout(close, 900);
+    } else if (mode === 'update') {
       const { error } = await client.auth.updateUser({ password });
       if (error) throw error;
       say('Password updated successfully.');
@@ -207,7 +233,10 @@ form.addEventListener("submit", async event => {
         await ensureProfile(data.session.user, displayName);
         say("Account created. Your profile is ready.");
       } else {
-        say("Registration received. Check your email to verify the address, then sign in.");
+        form.elements.email.value = email;
+        setMode("verify");
+        form.elements.email.value = email;
+        say("A 6-digit verification code has been sent. Check your inbox and spam folder.");
       }
     } else if (mode === "login") {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -226,7 +255,7 @@ form.addEventListener("submit", async event => {
     say(error.message || "Account request failed. Please try again.", true);
   } finally {
     submit.disabled = false;
-    submit.textContent = mode === "signup" ? "Create account" : mode === "login" ? "Sign in" : mode === "update" ? "Update password" : "Send reset link";
+    submit.textContent = mode === "signup" ? "Create account" : mode === "login" ? "Sign in" : mode === "update" ? "Update password" : mode === "verify" ? "Verify code" : "Send reset link";
   }
 });
 
