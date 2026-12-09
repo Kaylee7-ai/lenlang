@@ -1,23 +1,19 @@
 {
   "name": "lenlang",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Temporary internal project: multilingual live-voice language practice app",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "vite build",
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "dev:client": "vite",
+    "test": "node --test tests/"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Kaylee7-ai/lenlang.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/Kaylee7-ai/lenlang/issues"
-  },
-  "homepage": "https://github.com/Kaylee7-ai/lenlang#readme",
   "dependencies": {
     "express": "^5.3.0",
     "react": "^19.3.1",
