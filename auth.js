@@ -61,6 +61,7 @@ if (header) {
 }
 const form = layer.querySelector("#accountForm");
 const nameField = layer.querySelector("#nameField");
+const emailField = form.elements.email.closest("label");
 const submit = form.querySelector("button[type=submit]");
 const switchBtn = layer.querySelector("#accountSwitch");
 const recoveryBtn = layer.querySelector("#accountRecovery");
