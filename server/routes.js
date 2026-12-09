@@ -72,6 +72,11 @@ function publicProfile(profile) {
     notifyPractice: Boolean(profile.notifyPractice),
     transcriptConsent: Boolean(profile.transcriptConsent),
     onboardedAt: profile.onboardedAt,
+    targetLanguageName: LANGUAGE_BY_CODE[profile.targetLanguage]?.name ?? profile.targetLanguage,
+    explanationLanguageName: LANGUAGE_BY_CODE[profile.explanationLanguage]?.name ?? profile.explanationLanguage,
+    levelName: LEVEL_BY_ID[profile.level]?.name ?? profile.level,
+    goalName: GOAL_BY_ID[profile.goal]?.name ?? profile.goal,
+    personalityName: PERSONALITY_BY_ID[profile.personality]?.name ?? profile.personality,
   };
 }
 
