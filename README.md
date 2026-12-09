@@ -1,42 +1,54 @@
-# Language Practice — project preview
+# Lenlang — multilingual speaking practice
 
-This repository is an in-progress application build. The final product name and brand are intentionally undecided.
+A responsive language-learning web app with Supabase accounts, account-based learning data, onboarding, and a server-side generative AI tutor adapter.
 
-## Current implementation
+## Implemented in this build
 
-- Responsive dark interface with home, practice, vocabulary, progress and profile views.
-- Browser speech-recognition and speech-synthesis prototype for supported browsers.
-- Local-only vocabulary and session history.
-- Account interface wired to Supabase Auth APIs for registration, sign-in, sign-out and password reset **when configured**.
-- Initial Postgres schema and row-level security policies in `supabase/migrations/`.
+- Responsive dark interface: overview, speaking studio, vocabulary, progress and profile.
+- Supabase Auth registration, sign-in, sign-out, password reset and password update flows.
+- First-sign-in onboarding for target language, explanation language, proficiency, goal, tutor personality, correction preference and daily goal.
+- Per-account Supabase persistence for profile, vocabulary and completed session history, protected by Row Level Security.
+- Local-first continuity: changes remain in the browser if cloud sync is temporarily unavailable, and are reconciled after sign-in.
+- A deployed `language-tutor` Supabase Edge Function that authenticates the caller and forwards conversation turns to a server-side OpenAI-compatible chat-completions provider.
+- Conversational tutor instructions: warm, context-aware, friendly, lightly humorous when selected, adaptive to proficiency, and designed to ask one question at a time.
+- Browser speech recognition and speech synthesis for the voice interface. Audio and conversation transcripts are not persisted.
 
-## Important: not production-ready
+## AI provider setup is still required
 
-The currently published frontend is still a prototype. The account interface is present, but it cannot create accounts until a Supabase project URL and publishable key are configured. Even after Auth is configured, vocabulary and session history are still stored locally; they have not yet been migrated to authenticated cloud persistence. Private routes are not yet protected by an authenticated app shell.
+The Edge Function is deployed, but it does **not** contain an AI provider credential. Until a suitable provider is configured, it returns a clear “AI provider is not configured” response rather than pretending to be an AI tutor.
 
-The voice room is not a generative AI tutor. It uses browser speech recognition and speech synthesis with guided, scripted starter responses. There is no real-time AI voice provider, secure voice-session endpoint, server-side usage enforcement, or tested interruption support.
+In Supabase Dashboard → Edge Functions → Secrets, configure:
 
-Do not claim any of these missing capabilities as complete.
+- `AI_API_KEY` — provider API key (server-side only)
+- `AI_MODEL` — a chat-completions model identifier
+- `AI_BASE_URL` — optional API base URL; defaults to `https://api.openai.com/v1`
 
-## Backend setup
+Use only a provider whose terms permit the intended audience and application. If the provider requires an adult account holder, a parent/guardian or school administrator must manage that account and its billing/permissions. Never put provider credentials in GitHub, `supabase-config.js`, browser storage, or chat messages.
 
-1. Create or connect an eligible Supabase project.
-2. Apply `supabase/migrations/202612090001_initial_schema.sql`.
-3. Put the project URL and publishable key into `supabase-config.js`. These are public client values; never put a service-role/secret key or AI provider key in the browser.
-4. Configure email confirmation and password-reset redirect URLs in Supabase Auth.
-5. Test registration, login, reset, sign-out and row-level security with separate test accounts.
-6. Wire vocabulary, sessions, corrections and profile preferences to authenticated database queries before describing them as cloud-saved.
+The current voice loop is turn-based: browser speech recognition captures a turn, the generative model creates a response, and browser speech synthesis reads it aloud. It is not yet a low-latency full-duplex streaming voice connection. Recognition and available voices depend on the browser and device.
 
-See `supabase/README.md` for the schema and security notes.
+## Database
 
-## Deployment
+Migration: `supabase/migrations/202612090001_initial_schema.sql`
 
-The GitHub Pages workflow publishes the repository root. GitHub Actions has reported a successful run for the initial deployment. Each subsequent code change still needs a successful deployment run and a browser smoke test before the public site can be called verified.
+Tables include profiles, conversation sessions, vocabulary entries, corrections and daily usage. Row Level Security is enabled on the user-data tables. Transcripts remain disabled unless explicit consent is implemented and recorded.
 
-## Next engineering stages
+## Deployment and verification
 
-1. Finish the onboarding and profile experience, and protect authenticated screens.
-2. Replace local-only storage with per-user Supabase persistence.
-3. Add consent-based transcript storage and real correction records.
-4. Implement a server-side voice-provider adapter only after an eligible provider and secure credentials are selected.
-5. Add server-side usage limits, account deletion, security checks and mobile/browser QA.
+GitHub Pages: https://kaylee7-ai.github.io/lenlang/
+
+Repository: https://github.com/Kaylee7-ai/lenlang
+
+GitHub Actions validates JavaScript syntax and database security guardrails before publishing. A successful build/deploy does not by itself prove real account sign-up or a live AI conversation. Those require a test account, configured email redirects, a permitted AI provider credential, and a real browser microphone test.
+
+## Known work still required before production
+
+- Complete end-to-end testing with real separate accounts (not possible without creating and verifying test inboxes and exercising the browser).
+- Verify email confirmation and password-reset redirect URLs in Supabase Auth.
+- Add account deletion and a dedicated profile-edit screen.
+- Add server-side rate limits, per-user usage accounting and free-tier limits before public launch.
+- Add full duplex streaming voice, reliable barge-in/interrupt support and device-specific audio QA.
+- Add comprehensive browser/mobile QA, including Android microphone permissions and supported speech locales.
+- Add robust offline lesson downloads and more language-specific speech-quality testing.
+
+Do not describe the application as production-ready until these checks pass.
