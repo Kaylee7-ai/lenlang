@@ -34,7 +34,7 @@ async function handle(text){
   message("assistant",result.reply,result.correction||"");
   say(result.reply);
  }catch(error){
-  const msg=error?.message||"The AI tutor could not respond. Check your connection and try again.";
+  let msg=error?.message||"The AI tutor could not respond. Check your connection and try again.";try{if(error?.context?.json){const detail=await error.context.json();if(detail?.error)msg=detail.error}}catch(e){}
   message("assistant","I’m having trouble reaching my conversation engine right now. Your turn hasn’t been lost—please try again in a moment.",msg);
   state("ready");$("voiceHint").textContent=msg;
  }
