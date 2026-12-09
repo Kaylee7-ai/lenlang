@@ -34,9 +34,10 @@ const MAX_SESSION_SECONDS = Number(process.env.MAX_SESSION_SECONDS || 600);
 const FREE_DAILY_SECONDS = Number(process.env.FREE_DAILY_SECONDS || 900);
 
 const ids = (list) => list.map((item) => item.id);
+const codes = (list) => list.map((item) => item.code ?? item.id);
 const VALID = {
-  language: new Set(ids(LANGUAGES)),
-  explanationLanguage: new Set(ids(EXPLANATION_LANGUAGES)),
+  language: new Set(codes(LANGUAGES)),
+  explanationLanguage: new Set(codes(EXPLANATION_LANGUAGES)),
   level: new Set(ids(LEVELS)),
   goal: new Set(ids(GOALS)),
   personality: new Set(ids(PERSONALITIES)),
