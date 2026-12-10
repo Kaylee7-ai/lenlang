@@ -7,7 +7,7 @@ window.addEventListener("unhandledrejection",showRuntimeFallback);
 $("runtimeRetry")?.addEventListener("click",()=>window.location.reload());
 const KEY="lenlang_local_v1",defaults={minutes:0,sessions:0,words:[],history:[]};
 let data;try{data=Object.assign({},defaults,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){data={...defaults}}
-let active=false,paused=false,recognizer=null,lang="es-ES",seconds=0,timer=null,lastText="",conversation=[],speechSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+let active=false,paused=false,recognizer=null,lang="es-ES",seconds=0,timer=null,lastText="",lastUtterance="",conversation=[],speechSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
 const names={"es-ES":"Spanish","fr-FR":"French","de-DE":"German","it-IT":"Italian","pt-PT":"Portuguese","ja-JP":"Japanese","ko-KR":"Korean","zh-CN":"Mandarin Chinese","en-US":"English","ar-SA":"Arabic","hi-IN":"Hindi","sw-KE":"Swahili","tw-GH":"Twi","gaa-GH":"Ga","ee-GH":"Ewe","ha-NG":"Hausa","yo-NG":"Yoruba"};
 function save(){localStorage.setItem(KEY,JSON.stringify(data));stats();window.dispatchEvent(new CustomEvent("lenlang:data-changed",{detail:data}))}
 window.lenlangLocalData=()=>data;
@@ -32,7 +32,13 @@ function stats(){
 function recent(){let el=$("recent");if(!data.history.length){el.textContent="✧  Your completed practice sessions will appear here.";return}let h=data.history[0];el.textContent=h.language+" · "+h.topic+" · "+h.minutes+" min · "+new Date(h.date).toLocaleDateString()}
 function history(){let el=$("history");if(!el)return;el.innerHTML="";if(!data.history.length){el.innerHTML='<div class="empty">No sessions yet. Your completed practice will appear here.</div>';return}data.history.forEach(h=>{let r=document.createElement("div");r.className="history-row";let a=document.createElement("b");a.textContent=h.language+" · "+h.topic;let b=document.createElement("span");b.textContent=h.minutes+" min · "+new Date(h.date).toLocaleDateString();r.append(a,b);el.append(r)})}
 function message(who,text,note){let box=document.createElement("div");box.className="bubble "+who;let b=document.createElement("b");b.textContent=who==="user"?"YOU":"LENLANG TUTOR";let p=document.createElement("p");p.textContent=text;box.append(b,p);if(note){let s=document.createElement("small");s.textContent=note;box.append(s)}$("feed").append(box);$("feed").scrollTop=$("feed").scrollHeight}
-function state(s){$("orb").classList.remove("listening","speaking");if(s==="listening"||s==="speaking")$("orb").classList.add(s);$("voiceState").textContent=({listening:"Listening…",speaking:"AI companion is speaking…",processing:"Thinking of a helpful reply…",paused:"Session paused",ready:"Ready when you are"})[s]||"Ready when you are"}
+function state(s){
+ $("orb").classList.remove("listening","speaking","processing","error","paused");
+ if(["listening","speaking","processing","error","paused"].includes(s))$("orb").classList.add(s);
+ const labels={idle:"Ready when you are",connecting:"Connecting…",listening:"Listening…",user_speaking:"You're speaking…",processing:"Thinking of a helpful reply…",speaking:"AI companion is speaking…",interrupted:"Interrupted — your turn",paused:"Session paused",error:"Connection needs attention",ended:"Session ended",ready:"Ready when you are"};
+ $("voiceState").textContent=labels[s]||labels.ready;
+ const status=$("connectionStatus");if(status)status.textContent=({connecting:"Connecting",processing:"Working",listening:"Microphone active",speaking:"Tutor speaking",error:"Reconnecting needed",paused:"Paused",ended:"Session ended",ready:"Not connected"})[s]||"Connected";
+}
 function say(text){
  if(!("speechSynthesis"in window)){notify("Spoken replies are not supported by this browser.");return}
  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text),profile=window.lenlangProfile||{};
@@ -49,33 +55,56 @@ function say(text){
  u.onend=()=>{if(active&&!paused){state("listening");$("voiceHint").textContent="Your turn — speak when ready.";listen()}else state("ready")};
  speechSynthesis.speak(u)
 }
-async function handle(text){
- message("user",text);
- conversation.push({role:"user",content:text});
- const client=window.lenlangClient;
- if(!client){const msg="I can hear you, but your AI tutor connection is not ready yet. Please sign in and check the AI setup.";message("assistant",msg);say(msg);return}
- state("processing");
+async function requestTutor(payload){
+ const client=window.lenlangClient,cfg=window.LENLANG_CONFIG||{};
+ if(!client||!cfg.supabaseUrl||!cfg.supabasePublishableKey)throw new Error("Your secure tutor connection is not ready. Please sign in and check the app setup.");
+ const {data:sessionData,error:sessionError}=await client.auth.getSession();
+ if(sessionError||!sessionData?.session?.access_token)throw new Error("Your session has expired. Please sign in again.");
+ let lastError;
+ for(let attempt=0;attempt<3;attempt++){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+  try{
+   const response=await fetch(cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/language-tutor",{
+    method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.supabasePublishableKey,"Authorization":"Bearer "+sessionData.session.access_token},
+    body:JSON.stringify(payload),signal:controller.signal
+   });
+   const result=await response.json().catch(()=>({error:"The tutor returned an unreadable response."}));
+   if(!response.ok){const error=new Error(result.error||"The tutor could not respond.");error.status=response.status;error.retryable=response.status===429||response.status>=500;throw error}
+   return result;
+  }catch(error){
+   lastError=error;
+   if(error.retryable===false||attempt===2)throw error;
+   state("connecting");$("voiceHint").textContent="Reconnecting…";
+   await new Promise(resolve=>setTimeout(resolve,500*(2**attempt)));
+  }finally{clearTimeout(timeout)}
+ }
+ throw lastError||new Error("The tutor could not respond.");
+}
+async function handle(text,isRetry=false){
+ const clean=String(text||"").trim();if(!clean)return;
+ lastUtterance=clean;
+ if(!isRetry){message("user",clean);conversation.push({role:"user",content:clean})}
+ $("retryTutor").hidden=true;$("textFallback").hidden=true;
+ state("connecting");
  try{
-  const {data:result,error}=await client.functions.invoke("language-tutor",{body:{
-   message:text,history:conversation.slice(-12),language:lang,languageName:names[lang],
-   level:$("level").value,topic:$("topic").value,
-   correctionMode:$("correction").value,
+  const result=await requestTutor({
+   message:clean,history:conversation.slice(-12),language:lang,languageName:names[lang],
+   level:$("level").value,topic:$("topic").value,correctionMode:$("correction").value,
    profile:window.lenlangProfile||{}
-  }});
-  if(error)throw error;
+  });
   if(!result?.reply)throw new Error(result?.error||"The AI tutor returned an empty response.");
   conversation.push({role:"assistant",content:result.reply});
   message("assistant",result.reply,result.correction||"");
-  say(result.reply);
+  state("speaking");say(result.reply);
  }catch(error){
-  let msg=error?.message||"The AI tutor could not respond. Check your connection and try again.";try{if(error?.context?.json){const detail=await error.context.json();if(detail?.error)msg=detail.error}}catch(e){}
-  message("assistant","I’m having trouble reaching my conversation engine right now. Your turn hasn’t been lost—please try again in a moment.",msg);
-  state("ready");$("voiceHint").textContent=msg;
+  const msg=error?.message||"The AI tutor could not respond. Check your connection and try again.";
+  message("assistant","Hmm, I couldn't reach the tutor just now. Your message is still here. You can retry or continue by text.",msg);
+  state("error");$("voiceHint").textContent=msg;$("retryTutor").hidden=false;$("textFallback").hidden=false;
  }
 }
 function listen(){if(!active||paused)return;if(!speechSupported){$("voiceHint").textContent="Speech recognition is not available in this browser. Try a supported Chrome browser.";return}if(!recognizer){let SR=window.SpeechRecognition||window.webkitSpeechRecognition;recognizer=new SR();recognizer.continuous=false;recognizer.interimResults=true;recognizer.maxAlternatives=1}
 recognizer.lang=lang;recognizer.onstart=()=>{state("listening");$("voiceHint").textContent="Listening for your words…";$("interim").textContent=""};recognizer.onresult=e=>{let interim="",final="";for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)final+=e.results[i][0].transcript;else interim+=e.results[i][0].transcript}$("interim").textContent=final||interim;if(final.trim())lastText=final.trim()};recognizer.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){notify("Microphone permission was denied.");finish(false)}else if(e.error!=="no-speech"&&e.error!=="aborted")$("voiceHint").textContent="Speech input error: "+e.error};recognizer.onend=()=>{if(lastText&&active&&!paused){let t=lastText;lastText="";handle(t)}else if(active&&!paused){$("voiceHint").textContent="Didn't catch that. Try again.";setTimeout(()=>{if(active&&!paused)listen()},550)}};try{recognizer.start()}catch(e){}}
-function start(){if(active)return;if(!window.lenlangCurrentUser){window.dispatchEvent(new CustomEvent("lenlang:require-auth"));notify("Create an account or sign in to begin an AI lesson.");return}lang=$("language").value;active=true;paused=false;seconds=0;conversation=[];$("roomTitle").textContent=names[lang]+" conversation";$("startBtn").disabled=true;$("startBtn").textContent="Session active";$("pauseBtn").disabled=false;$("endBtn").disabled=false;message("assistant","I’m ready when you are. Say hello, ask me about today’s lesson, or tell me what you would like to practise.");$("voiceHint").textContent="Microphone active only for this session.";timer=setInterval(()=>{if(active&&!paused)seconds++},1000);listen()}
+function start(){if(active)return;if(!window.lenlangCurrentUser){window.dispatchEvent(new CustomEvent("lenlang:require-auth"));notify("Create an account or sign in to begin an AI lesson.");return}lang=$("language").value;active=true;paused=false;seconds=0;conversation=[];$("roomTitle").textContent=names[lang]+" conversation";$("startBtn").disabled=true;$("startBtn").textContent="Session active";$("pauseBtn").disabled=false;$("endBtn").disabled=false;message("assistant","I’m ready when you are. Say hello, ask me about today’s lesson, or tell me what you would like to practise.");$("voiceHint").textContent="Microphone active only for this session.";timer=setInterval(()=>{if(active&&!paused)seconds++;const m=String(Math.floor(seconds/60)).padStart(2,"0"),s=String(seconds%60).padStart(2,"0");if($("sessionTimer"))$("sessionTimer").textContent=m+":"+s},1000);if($("sessionTimer"))$("sessionTimer").textContent="00:00";state("connecting");listen()}
 function pause(){if(!active)return;paused=!paused;if(paused){try{recognizer&&recognizer.stop()}catch(e){}speechSynthesis.cancel();state("paused");$("voiceHint").textContent="Microphone paused.";$("pauseBtn").textContent="Resume"}else{$("pauseBtn").textContent="Pause";listen()}}
 function finish(store){if(!active)return;active=false;paused=false;try{recognizer&&recognizer.abort()}catch(e){}speechSynthesis.cancel();clearInterval(timer);if(store){let mins=Math.max(1,Math.round(seconds/60));data.minutes+=mins;data.sessions++;data.history.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),minutes:mins,language:names[lang],topic:$("topic").value,duration_seconds:seconds});data.history=data.history.slice(0,40);save();notify("Session saved. Well done!")}$("startBtn").disabled=false;$("startBtn").textContent="♩  Start session";$("pauseBtn").disabled=true;$("pauseBtn").textContent="Pause";$("endBtn").disabled=true;state("ready");$("voiceHint").textContent="Session ended. Start another whenever you're ready."}
 $("voiceVolume")?.addEventListener("change",async e=>{const profile=window.lenlangProfile;if(!profile)return;profile.voice_volume=e.target.value;window.lenlangProfile=profile;const client=window.lenlangClient;if(client)await client.from("profiles").update({voice_volume:e.target.value}).eq("user_id",window.lenlangCurrentUser.id)});
@@ -83,6 +112,9 @@ $("voiceSpeed")?.addEventListener("change",async e=>{const profile=window.lenlan
 $("voiceVolumeSlider")?.addEventListener("input",e=>{const n=Number(e.target.value),levels={quiet:.45,normal:.7,loud:.9,extra_loud:1};const select=$("voiceVolume");select.value=Object.keys(levels).reduce((a,b)=>Math.abs(levels[b]-n)<Math.abs(levels[a]-n)?b:a,"normal");select.dispatchEvent(new Event("change"))});
 $("voiceVolume")?.addEventListener("change",e=>{const levels={quiet:.45,normal:.7,loud:.9,extra_loud:1};if($("voiceVolumeSlider"))$("voiceVolumeSlider").value=levels[e.target.value]});
 
+$("retryTutor")?.addEventListener("click",()=>{if(lastUtterance)handle(lastUtterance,true)});
+$("sendText")?.addEventListener("click",()=>{const input=$("textMessage"),value=input.value.trim();if(value){input.value="";handle(value)}});
+$("textMessage")?.addEventListener("keydown",e=>{if(e.key==="Enter")$("sendText").click()});
 $("startBtn").addEventListener("click",start);$("pauseBtn").addEventListener("click",pause);$("endBtn").addEventListener("click",()=>finish(true));$("language").addEventListener("change",()=>{if(!active)$("roomTitle").textContent=names[$("language").value]+" conversation space"});
 function renderWords(q=""){
  const el=$("wordGrid"),languageFilter=$("wordLanguageFilter"),statusFilter=$("wordStatusFilter");el.replaceChildren();
