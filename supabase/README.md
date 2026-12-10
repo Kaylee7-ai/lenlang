@@ -34,7 +34,7 @@ The browser may receive only:
 
 Never put a Supabase secret/service-role key, AI provider key, or other server secret in `app.js`, HTML, a public GitHub repository, or a `VITE_*` variable.
 
-## Still required before this is a working cloud-backed application
+## Current implementation status (10 December 2026)\n\n- Supabase project is active in `eu-west-1`.\n- Initial profile, session, vocabulary, correction and usage tables are present with RLS enabled.\n- Stage 2 adds per-language preferences, learning goals, milestones, speaking comfort, tutor voice preferences and explanation settings.\n- The frontend has a browser speech-recognition / speech-synthesis demo interface with bounded request timeouts, retries and a text fallback. This is not true full-duplex realtime audio.\n- The email OTP UI is implemented, but the Supabase Confirm signup email template must be changed to render `{{ .Token }}`. A real email delivery and verification test is still required.\n- The `language-tutor` Edge Function expects `AI_API_KEY` and `AI_MODEL` (and optionally `AI_BASE_URL`). Those secrets are not currently configured, so AI tutor replies are unavailable until a provider is configured.\n- Browser speech volume can be adjusted only within the browser/device output range; it cannot guarantee loudness above the device's maximum or provide server-side audio compression.\n\n## Still required before this is a working cloud-backed application
 
 1. Connect a Supabase project and apply the migration.
 2. Test registration, verification, login, logout and password recovery against the configured project.
@@ -44,4 +44,4 @@ Never put a Supabase secret/service-role key, AI provider key, or other server s
 6. Add server-side usage accounting and a real voice-provider adapter.
 7. Test RLS with two separate accounts, including cross-account read/write denial.
 
-The migration is committed but has not been applied to a live database. No cloud persistence or account functionality is claimed as active yet.
+The initial and Stage 2 migrations have been applied to the connected Supabase project. Table presence and RLS enablement have been verified through the Supabase management connection. This does not replace end-to-end testing with real user accounts.
