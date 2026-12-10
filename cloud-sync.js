@@ -18,7 +18,7 @@ function onboarding(){
  '<label>Companion personality<select name="personality"><option value="friendly">Warm and friendly</option><option value="funny">Playful and humorous</option><option value="curious">Curious and engaging</option><option value="coach">Confident coach</option></select></label>'+
  '<label>Correction style<select name="correction_mode"><option value="gentle">Gentle, after I finish</option><option value="important_during">Important corrections during practice</option><option value="after_session">Corrections after the session</option></select></label>'+
  '<label>Explanation detail<select name="explanation_level"><option value="very_simple">Very simple</option><option value="simple" selected>Simple</option><option value="standard">Standard</option><option value="detailed">Detailed</option><option value="expert">Expert</option></select></label>'+
- '<label>Voice volume<select name="voice_volume"><option value="quiet">Quiet</option><option value="normal" selected>Normal</option><option value="loud">Loud</option><option value="extra_loud">Extra loud</option></select></label>'+
+ '<label>Voice volume<select name="voice_volume" id="onboardingVolume"><option value="quiet">Quiet</option><option value="normal" selected>Normal</option><option value="loud">Loud</option><option value="extra_loud">Extra loud</option></select><input id="onboardingVolumeSlider" type="range" min="0.45" max="1" step="0.05" value="0.7" aria-label="Tutor voice volume slider"></label>'+
  '<label>Tutor speech speed<select name="voice_speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="natural">Natural</option></select></label>'+
  '<label>Tutor name<input name="tutor_name" maxlength="32" value="Len" required></label>'+
  '<label>Tutor voice<select name="tutor_voice" id="onboardingVoice"><option value="">Browser default voice</option></select></label>'+
@@ -30,6 +30,11 @@ function onboarding(){
  const voiceSelect=$("onboardingVoice");
  function fillVoices(){if(!voiceSelect)return;const chosen=voiceSelect.value;const voices=window.speechSynthesis?.getVoices?.()||[];voiceSelect.innerHTML='<option value="">Browser default voice</option>'+voices.map(v=>'<option value="'+v.voiceURI.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'">'+v.name.replace(/&/g,"&amp;").replace(/</g,"&lt;")+' ('+v.lang+')</option>').join("");voiceSelect.value=chosen}
  fillVoices();if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=fillVoices;
+ const vol=$("onboardingVolume"),volSlider=$("onboardingVolumeSlider");
+ const volumeLevels={quiet:.45,normal:.7,loud:.9,extra_loud:1};
+ volSlider.addEventListener("input",()=>{const n=Number(volSlider.value);vol.value=Object.keys(volumeLevels).reduce((a,b)=>Math.abs(volumeLevels[b]-n)<Math.abs(volumeLevels[a]-n)?b:a,"normal")});
+ vol.addEventListener("change",()=>{volSlider.value=volumeLevels[vol.value]});
+
  $("testTutorVoice").addEventListener("click",()=>{if(!window.speechSynthesis){$("onboardingStatus").textContent="Voice preview is not supported in this browser.";return}const utterance=new SpeechSynthesisUtterance("Hello! I'm your AI language companion. Let's practise at a pace that feels comfortable.");const voice=(speechSynthesis.getVoices()||[]).find(v=>v.voiceURI===voiceSelect.value);if(voice)utterance.voice=voice;utterance.rate=1;speechSynthesis.cancel();speechSynthesis.speak(utterance)});
  $("onboardingForm").addEventListener("submit",async e=>{
   e.preventDefault();const form=e.currentTarget,p=Object.fromEntries(new FormData(form).entries());p.user_id=user.id;p.daily_goal_minutes=+p.daily_goal_minutes;p.onboarding_completed=true;
@@ -53,6 +58,7 @@ function onboarding(){
  if($("level"))$("level").value=({complete_beginner:"Beginner",beginner:"Beginner",elementary:"Elementary",intermediate:"Intermediate",upper_intermediate:"Upper intermediate",advanced:"Advanced"})[profile.proficiency]||"Beginner";
  if($("voiceVolume"))$("voiceVolume").value=profile.voice_volume||"normal";
  if($("voiceSpeed"))$("voiceSpeed").value=profile.voice_speed||"normal";
+ const volumeLevels={quiet:.45,normal:.7,loud:.9,extra_loud:1};if($("voiceVolumeSlider"))$("voiceVolumeSlider").value=volumeLevels[profile.voice_volume||"normal"];if($("settingsVolumeSlider"))$("settingsVolumeSlider").value=volumeLevels[profile.voice_volume||"normal"];
  if($("correction"))$("correction").value=profile.correction_mode||"gentle";
  const form=$("settingsForm");
  if(form){for(const [k,v] of Object.entries(profile)){const el=form.elements[k];if(el&&el.type!=="checkbox")el.value=v??"";if(el&&el.type==="checkbox")el.checked=Boolean(v)}}
@@ -70,6 +76,7 @@ async function loadGoals(){
  for(const item of m.data||[]){const row=document.createElement("div");row.className="milestone-row";const label=document.createElement("span");label.textContent=item.title;const date=document.createElement("small");date.textContent=new Date(item.due_date+"T12:00:00").toLocaleDateString();const status=document.createElement("small");status.textContent=item.status==="completed"?"Completed":"Planned";row.append(label,date,status);box.append(row)}
 }
 const settings=$("settingsForm");
+$("settingsVolumeSlider")?.addEventListener("input",e=>{const n=Number(e.target.value),levels={quiet:.45,normal:.7,loud:.9,extra_loud:1};settings.elements.voice_volume.value=Object.keys(levels).reduce((a,b)=>Math.abs(levels[b]-n)<Math.abs(levels[a]-n)?b:a,"normal")});
 settings?.addEventListener("submit",async e=>{
  e.preventDefault();if(!user||!client){$("settingsStatus").textContent="Sign in to save your preferences.";return}
  const f=e.currentTarget,p=Object.fromEntries(new FormData(f).entries());
