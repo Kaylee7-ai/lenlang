@@ -94,19 +94,27 @@ function say(text, error = false) {
 }
 function setMode(next) {
   mode = next;
-  const titles = {signup:'Create your account',login:'Welcome back',reset:'Reset your password',update:'Choose a new password'};
-  layer.querySelector('#accountTitle').textContent = titles[next];
-  layer.querySelector('.account-intro').textContent = next === 'reset' ? 'A password reset link will be sent if the email is registered.' : next === 'update' ? 'Choose a new password for your account.' : 'Your account will keep your learning profile separate from other users.';
+  const titles = {signup:'Create your account',login:'Welcome back',reset:'Reset your password',update:'Choose a new password',verify:'Verify your email'};
+  layer.querySelector('#accountTitle').textContent = titles[next] || 'Your account';
+  layer.querySelector('.account-intro').textContent =
+    next === 'reset' ? 'A password reset link will be sent if the email is registered.' :
+    next === 'update' ? 'Choose a new password for your account.' :
+    next === 'verify' ? 'Enter the six-digit code sent to your email address.' :
+    'Your account will keep your learning profile separate from other users.';
   nameField.hidden = next !== 'signup';
   emailField.hidden = next === 'update';
+  form.elements.email.readOnly = next === 'verify';
   form.elements.email.required = next !== 'update';
   confirmField.hidden = next !== 'signup';
+  otpField.hidden = next !== 'verify';
+  resendBtn.hidden = next !== 'verify';
+  form.elements.otp.required = next === 'verify';
   form.elements.passwordConfirm.required = next === 'signup';
   form.elements.displayName.required = next === 'signup';
-  form.elements.password.required = next !== 'reset';
-  form.elements.password.closest('label').hidden = next === 'reset';
-  submit.textContent = next === 'signup' ? 'Create account' : next === 'login' ? 'Sign in' : next === 'update' ? 'Update password' : 'Send reset link';
-  switchBtn.hidden = next === 'reset' || next === 'update';
+  form.elements.password.required = next !== 'reset' && next !== 'verify';
+  form.elements.password.closest('label').hidden = next === 'reset' || next === 'verify';
+  submit.textContent = next === 'signup' ? 'Create account' : next === 'login' ? 'Sign in' : next === 'update' ? 'Update password' : next === 'verify' ? 'Verify code' : 'Send reset link';
+  switchBtn.hidden = next === 'reset' || next === 'update' || next === 'verify';
   switchBtn.textContent = next === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account';
   recoveryBtn.hidden = next !== 'login';
   say('');
