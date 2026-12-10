@@ -31,6 +31,12 @@ jobs:
           grep -q 'enable row level security' supabase/migrations/202612090001_initial_schema.sql
           grep -q 'transcript_requires_consent' supabase/migrations/202612090001_initial_schema.sql
           grep -q 'daily_usage' supabase/migrations/202612090001_initial_schema.sql
+          grep -q 'language_preferences' supabase/migrations/202612100001_profile_goals_voice.sql
+          grep -q 'learning_goals' supabase/migrations/202612100001_profile_goals_voice.sql
+          grep -q 'goal_milestones' supabase/migrations/202612100001_profile_goals_voice.sql
+          grep -q 'enable row level security' supabase/migrations/202612100001_profile_goals_voice.sql
+          grep -q 'verify' auth.js
+          grep -q 'speaking_comfort' cloud-sync.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
