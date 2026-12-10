@@ -84,8 +84,29 @@ $("voiceVolumeSlider")?.addEventListener("input",e=>{const n=Number(e.target.val
 $("voiceVolume")?.addEventListener("change",e=>{const levels={quiet:.45,normal:.7,loud:.9,extra_loud:1};if($("voiceVolumeSlider"))$("voiceVolumeSlider").value=levels[e.target.value]});
 
 $("startBtn").addEventListener("click",start);$("pauseBtn").addEventListener("click",pause);$("endBtn").addEventListener("click",()=>finish(true));$("language").addEventListener("change",()=>{if(!active)$("roomTitle").textContent=names[$("language").value]+" conversation space"});
-function renderWords(q=""){let el=$("wordGrid");el.innerHTML="";let list=data.words.filter(w=>(w.word+" "+w.meaning+" "+w.language).toLowerCase().includes(q.toLowerCase()));if(!list.length){let e=document.createElement("div");e.className="empty";e.textContent=data.words.length?"No matching words found.":"Your vocabulary list is empty. Add your first word to get started.";el.append(e);return}list.forEach(w=>{let c=document.createElement("article");c.className="word-card";let rm=document.createElement("button");rm.className="remove";rm.textContent="×";rm.setAttribute("aria-label","Remove word");rm.onclick=()=>{data.words=data.words.filter(x=>x.id!==w.id);save();renderWords($("searchWords").value)};let a=document.createElement("strong");a.textContent=w.word;let b=document.createElement("p");b.textContent=w.meaning;let d=document.createElement("small");d.textContent=w.language;c.append(rm,a,b,d);el.append(c)})}
-$("searchWords").addEventListener("input",e=>renderWords(e.target.value));$("addWord").onclick=()=>{$("modal").hidden=false;$("wordInput").focus()};$("closeModal").onclick=()=>$("modal").hidden=true;$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").hidden=true};$("saveWord").onclick=()=>{let word=$("wordInput").value.trim(),meaning=$("meaningInput").value.trim(),language=$("wordLanguage").value.trim()||"Unspecified";if(!word||!meaning){notify("Please enter the word and its meaning.");return}data.words.unshift({id:crypto.randomUUID(),word,meaning,language});save();$("wordInput").value="";$("meaningInput").value="";$("wordLanguage").value="";$("modal").hidden=true;renderWords();notify("Word saved.")};
+function renderWords(q=""){
+ const el=$("wordGrid"),languageFilter=$("wordLanguageFilter"),statusFilter=$("wordStatusFilter");el.replaceChildren();
+ const languageNames=[...new Set(data.words.map(w=>w.language).filter(Boolean))].sort();
+ if(languageFilter){const selected=languageFilter.value;languageFilter.innerHTML='<option value="">All languages</option>'+languageNames.map(v=>'<option value="'+String(v).replace(/"/g,"&quot;")+'">'+v+'</option>').join("");languageFilter.value=selected}
+ const list=data.words.filter(w=>(w.word+" "+w.meaning+" "+(w.example_sentence||"")+" "+(w.pronunciation||"")+" "+w.language).toLowerCase().includes(q.toLowerCase()))
+  .filter(w=>!languageFilter?.value||w.language===languageFilter.value)
+  .filter(w=>!statusFilter?.value||(w.review_status||"new")===statusFilter.value);
+ if(!list.length){const e=document.createElement("div");e.className="empty";e.textContent=data.words.length?"No matching words found.":"Your vocabulary list is empty. Add your first word to get started.";el.append(e);return}
+ list.forEach(w=>{
+  const card=document.createElement("article");card.className="word-card";
+  const remove=document.createElement("button");remove.className="remove";remove.textContent="×";remove.setAttribute("aria-label","Remove "+w.word);remove.onclick=()=>{data.words=data.words.filter(x=>x.id!==w.id);save();renderWords($("searchWords").value)};
+  const title=document.createElement("strong");title.textContent=w.word;
+  const meaning=document.createElement("p");meaning.textContent=w.meaning;
+  const langLabel=document.createElement("small");langLabel.textContent=w.language||"Language not set";
+  card.append(remove,title,meaning,langLabel);
+  if(w.pronunciation){const pronunciation=document.createElement("p");pronunciation.className="word-detail";pronunciation.textContent="Pronunciation: "+w.pronunciation;card.append(pronunciation)}
+  if(w.example_sentence){const example=document.createElement("p");example.className="word-detail";example.textContent="Example: "+w.example_sentence;card.append(example)}
+  const status=document.createElement("small");status.className="word-status";status.textContent=({new:"New",learning:"Learning",familiar:"Familiar"})[w.review_status||"new"]||"New";
+  const familiar=document.createElement("button");familiar.className="secondary word-review";familiar.textContent=(w.review_status==="familiar"?"Mark for review":"Mark familiar");familiar.onclick=()=>{w.review_status=w.review_status==="familiar"?"learning":"familiar";save();renderWords($("searchWords").value)};
+  card.append(status,familiar);el.append(card)
+ })
+}
+$("searchWords").addEventListener("input",e=>renderWords(e.target.value));$("wordLanguageFilter")?.addEventListener("change",()=>renderWords($("searchWords").value));$("wordStatusFilter")?.addEventListener("change",()=>renderWords($("searchWords").value));$("addWord").onclick=()=>{$("modal").hidden=false;$("wordInput").focus()};$("closeModal").onclick=()=>$("modal").hidden=true;$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").hidden=true};$("saveWord").onclick=()=>{let word=$("wordInput").value.trim(),meaning=$("meaningInput").value.trim(),language=$("wordLanguage").value.trim()||"Unspecified";if(!word||!meaning){notify("Please enter the word and its meaning.");return}data.words.unshift({id:crypto.randomUUID(),word,meaning,language});save();$("wordInput").value="";$("meaningInput").value="";$("wordLanguage").value="";$("modal").hidden=true;renderWords();notify("Word saved.")};
 $("clearData").onclick=()=>{if(confirm("Permanently clear all AI companion words and session history saved in this browser?")){data={...defaults};save();renderWords();notify("Local learning data cleared.")}};
 stats();window.dispatchEvent(new CustomEvent("lenlang:data-changed",{detail:data}));if(!speechSupported)$("voiceHint").textContent="Speech recognition support varies. Try Chrome on Android or desktop.";
 })();
