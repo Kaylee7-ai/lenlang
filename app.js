@@ -1,5 +1,11 @@
 (()=>{
-const $=id=>document.getElementById(id),KEY="lenlang_local_v1",defaults={minutes:0,sessions:0,words:[],history:[]};
+const $=id=>document.getElementById(id);
+const runtimeFallback=$("runtimeFallback");
+function showRuntimeFallback(){if(runtimeFallback)runtimeFallback.hidden=false}
+window.addEventListener("error",event=>{if(event instanceof ErrorEvent)showRuntimeFallback()});
+window.addEventListener("unhandledrejection",showRuntimeFallback);
+$("runtimeRetry")?.addEventListener("click",()=>window.location.reload());
+const KEY="lenlang_local_v1",defaults={minutes:0,sessions:0,words:[],history:[]};
 let data;try{data=Object.assign({},defaults,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){data={...defaults}}
 let active=false,paused=false,recognizer=null,lang="es-ES",seconds=0,timer=null,lastText="",conversation=[],speechSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
 const names={"es-ES":"Spanish","fr-FR":"French","de-DE":"German","it-IT":"Italian","pt-PT":"Portuguese","ja-JP":"Japanese","ko-KR":"Korean","zh-CN":"Mandarin Chinese","en-US":"English","ar-SA":"Arabic","hi-IN":"Hindi","sw-KE":"Swahili","tw-GH":"Twi","gaa-GH":"Ga","ee-GH":"Ewe","ha-NG":"Hausa","yo-NG":"Yoruba"};
