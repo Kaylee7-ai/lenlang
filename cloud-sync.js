@@ -47,7 +47,42 @@ function onboarding(){
    $("onboardingStatus").textContent="Your profile and goal are saved.";x.style.display="none";applyProfile();
   }catch(error){$("onboardingStatus").textContent=error.message||"Hmm, that didn't work. Let's try again.";button.disabled=false}
  });
-}function applyProfile(){if(!profile)return;window.lenlangProfile=profile;const s=$("language"),loc=locale(profile.target_language);if(s&&[...s.options].some(o=>o.value===loc))s.value=loc;if($("level"))$("level").value=({complete_beginner:"Beginner",beginner:"Beginner",elementary:"Elementary",intermediate:"Intermediate",upper_intermediate:"Upper intermediate",advanced:"Advanced"})[profile.proficiency]||"Beginner";const p=document.querySelector("header .privacy");if(p)p.textContent="● Cloud-synced learning";const d=document.querySelector("#profile .lead");if(d)d.textContent="Your learning profile and progress sync to your account."}
+}function applyProfile(){
+ if(!profile)return;window.lenlangProfile=profile;
+ const s=$("language"),loc=locale(profile.target_language);if(s&&[...s.options].some(o=>o.value===loc))s.value=loc;
+ if($("level"))$("level").value=({complete_beginner:"Beginner",beginner:"Beginner",elementary:"Elementary",intermediate:"Intermediate",upper_intermediate:"Upper intermediate",advanced:"Advanced"})[profile.proficiency]||"Beginner";
+ if($("voiceVolume"))$("voiceVolume").value=profile.voice_volume||"normal";
+ if($("voiceSpeed"))$("voiceSpeed").value=profile.voice_speed||"normal";
+ if($("correction"))$("correction").value=profile.correction_mode||"gentle";
+ const form=$("settingsForm");
+ if(form){for(const [k,v] of Object.entries(profile)){const el=form.elements[k];if(el&&el.type!=="checkbox")el.value=v??"";if(el&&el.type==="checkbox")el.checked=Boolean(v)}}
+ const p=document.querySelector("header .privacy");if(p)p.textContent="● Cloud-synced learning";
+ const d=document.querySelector("#profile .lead");if(d)d.textContent="Your learning profile and progress sync to your account.";
+ loadGoals().catch(e=>console.warn("Goal timeline unavailable:",e));
+}
+async function loadGoals(){
+ const box=$("goalTimeline");if(!box||!user||!client)return;
+ const g=await client.from("learning_goals").select("*").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(g.error)throw g.error;if(!g.data){box.textContent="No active goal yet. Complete onboarding to create one.";return}
+ const m=await client.from("goal_milestones").select("*").eq("user_id",user.id).eq("goal_id",g.data.id).order("due_date");
+ if(m.error)throw m.error;box.replaceChildren();
+ const heading=document.createElement("p");heading.textContent=g.data.title+" · Target "+new Date(g.data.target_date+"T12:00:00").toLocaleDateString();box.append(heading);
+ for(const item of m.data||[]){const row=document.createElement("div");row.className="milestone-row";const label=document.createElement("span");label.textContent=item.title;const date=document.createElement("small");date.textContent=new Date(item.due_date+"T12:00:00").toLocaleDateString();const status=document.createElement("small");status.textContent=item.status==="completed"?"Completed":"Planned";row.append(label,date,status);box.append(row)}
+}
+const settings=$("settingsForm");
+settings?.addEventListener("submit",async e=>{
+ e.preventDefault();if(!user||!client){$("settingsStatus").textContent="Sign in to save your preferences.";return}
+ const f=e.currentTarget,p=Object.fromEntries(new FormData(f).entries());
+ p.user_id=user.id;p.memory_enabled=f.elements.memory_enabled.checked;p.transcript_consent_default=f.elements.transcript_consent_default.checked;
+ $("settingsStatus").textContent="Saving…";const button=f.querySelector('button[type="submit"]');button.disabled=true;
+ try{
+  const r=await client.from("profiles").upsert(p,{onConflict:"user_id"}).select().single();if(r.error)throw r.error;profile=r.data;window.lenlangProfile=profile;
+  const clear=await client.from("language_preferences").update({is_primary:false}).eq("user_id",user.id);if(clear.error)throw clear.error;
+  const lp=await client.from("language_preferences").upsert({user_id:user.id,language_code:p.target_language,proficiency:p.proficiency,is_primary:true},{onConflict:"user_id,language_code"});if(lp.error)throw lp.error;
+  applyProfile();$("settingsStatus").textContent="Preferences saved.";
+ }catch(error){$("settingsStatus").textContent=error.message||"Hmm, that didn't work. Let's try again."}
+ finally{button.disabled=false}
+});
 async function hydrate(){
  const local=window.lenlangLocalData?.()||{words:[],history:[]};
  let [wr,sr]=await Promise.all([client.from("vocabulary_entries").select("*").eq("user_id",user.id),client.from("conversation_sessions").select("*").eq("user_id",user.id).eq("status","completed").order("ended_at",{ascending:false}).limit(100)]);
