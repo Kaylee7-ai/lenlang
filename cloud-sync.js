@@ -95,7 +95,7 @@ async function hydrate(){
  let [wr,sr]=await Promise.all([client.from("vocabulary_entries").select("*").eq("user_id",user.id),client.from("conversation_sessions").select("*").eq("user_id",user.id).eq("status","completed").order("ended_at",{ascending:false}).limit(100)]);
  if(wr.error)throw wr.error;if(sr.error)throw sr.error;
  const rw=wr.data||[],rs=sr.data||[];cloudWords=new Set(rw.map(x=>x.id));
- let words=rw.map(w=>({id:w.id,word:w.phrase,meaning:w.meaning,language:languages.find(l=>l[0]===w.target_language)?.[1]||w.target_language,review_status:w.review_status}));
+ let words=rw.map(w=>({id:w.id,word:w.phrase,meaning:w.meaning,example_sentence:w.example_sentence,pronunciation:w.pronunciation,learned_at:w.learned_at,language:languages.find(l=>l[0]===w.target_language)?.[1]||w.target_language,review_status:w.review_status}));
  const wk=new Set(words.map(w=>(w.word+"|"+w.meaning).toLowerCase()));for(const w of local.words||[])if(!wk.has((w.word+"|"+w.meaning).toLowerCase()))words.push({...w,id:crypto.randomUUID()});
  let history=rs.map(s=>({id:s.id,date:s.ended_at||s.started_at,minutes:Math.max(1,Math.round((s.duration_seconds||0)/60)),duration_seconds:s.duration_seconds,language:languages.find(l=>l[0]===s.target_language)?.[1]||s.target_language,topic:s.topic||"Conversation"}));
  const hk=new Set(history.map(h=>h.date+"|"+h.topic));for(const h of local.history||[])if(!hk.has(h.date+"|"+h.topic))history.push({...h,id:crypto.randomUUID()});history.sort((a,b)=>new Date(b.date)-new Date(a.date));
@@ -106,7 +106,7 @@ async function sync(){
  if(!ready||busy||!user)return;busy=true;
  try{
   const d=window.lenlangLocalData?.()||{};
-  const ws=(d.words||[]).map(w=>{if(!/^[0-9a-f-]{36}$/i.test(w.id))w.id=crypto.randomUUID();return{id:w.id,user_id:user.id,target_language:code(w.language)||profile?.target_language||"es",phrase:w.word,meaning:w.meaning,review_status:w.review_status||"new"}});
+  const ws=(d.words||[]).map(w=>{if(!/^[0-9a-f-]{36}$/i.test(w.id))w.id=crypto.randomUUID();return{id:w.id,user_id:user.id,target_language:code(w.language)||profile?.target_language||"es",phrase:w.word,meaning:w.meaning,example_sentence:w.example_sentence||null,pronunciation:w.pronunciation||null,review_status:w.review_status||"new",learned_at:w.learned_at||new Date().toISOString()}});
   if(ws.length){const r=await client.from("vocabulary_entries").upsert(ws,{onConflict:"id"});if(r.error)throw r.error}
   const keep=new Set(ws.map(w=>w.id)),gone=[...cloudWords].filter(id=>!keep.has(id));if(gone.length){const r=await client.from("vocabulary_entries").delete().eq("user_id",user.id).in("id",gone);if(r.error)throw r.error}cloudWords=keep;
   const ss=(d.history||[]).map(h=>{if(!/^[0-9a-f-]{36}$/i.test(h.id))h.id=crypto.randomUUID();const duration=Number(h.duration_seconds)||Math.max(60,Number(h.minutes||1)*60),end=h.date||new Date().toISOString();return{id:h.id,user_id:user.id,target_language:code(h.language)||profile?.target_language||"es",proficiency:profile?.proficiency||"beginner",topic:h.topic||"Conversation",personality:profile?.personality||"friendly",correction_mode:profile?.correction_mode||"gentle",status:"completed",started_at:new Date(new Date(end).getTime()-duration*1000).toISOString(),ended_at:end,duration_seconds:duration,transcript_consent:false,transcript:null}});
