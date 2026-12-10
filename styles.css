@@ -38,3 +38,16 @@ button{touch-action:manipulation}
 .word-detail{font-size:11px!important;color:#b6bdd1!important;line-height:1.5}
 .word-status{display:inline-block;margin:10px 8px 0 0;padding:4px 8px;border-radius:99px;background:#987aff1a;color:#c7baff}
 .word-review{font-size:10px;padding:7px 10px;margin-top:8px}
+
+.session-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.session-meta span{font-size:10px;color:var(--cyan)}
+.session-meta strong{font-size:12px;font-variant-numeric:tabular-nums}
+.text-fallback{width:min(100%,520px);margin:14px auto 0;text-align:left}
+.text-fallback label{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}
+.text-fallback>div{display:flex;gap:8px}
+.text-fallback input{min-width:0;flex:1;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--white)}
+#retryTutor{margin:12px auto 0}
+.voice-orb.processing{animation:orb-pulse 1.2s ease-in-out infinite}
+.voice-orb.error{box-shadow:0 0 0 8px #ffadad12,0 0 40px #ff8d8d35}
+@keyframes orb-pulse{50%{transform:scale(1.035);filter:brightness(1.18)}}
+@media(prefers-reduced-motion:reduce){.voice-orb.processing{animation:none}.progress-track i{transition:none}}
