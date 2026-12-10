@@ -22,6 +22,10 @@ jobs:
           node --check supabase-config.js
           node --input-type=module --check < auth.js
           node --input-type=module --check < cloud-sync.js
+          node --check service-worker.js
+          node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest', 'utf8'))"
+          test -s lenlang-icon.svg
+          grep -q 'serviceWorker.register' index.html
       - name: Check database security guardrails
         run: |
           grep -q 'enable row level security' supabase/migrations/202612090001_initial_schema.sql
