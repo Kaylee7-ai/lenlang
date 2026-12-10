@@ -1,10 +1,19 @@
 {
-  "name": "Language Practice (preview)",
-  "short_name": "Practice",
-  "description": "A live voice language-learning project preview.",
+  "name": "Lenlang (preview)",
+  "short_name": "Lenlang",
+  "description": "A multilingual speaking-practice application.",
+  "id": "./",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#090b16",
   "theme_color": "#090b16",
-  "icons": []
+  "icons": [
+    {
+      "src": "lenlang-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
