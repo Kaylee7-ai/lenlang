@@ -217,7 +217,7 @@ form.addEventListener("submit", async event => {
   try {
     if (mode === "verify") {
       const token = String(fd.get("otp") || "").trim();
-      if (!/^\\d{6}$/.test(token)) throw new Error("Enter the 6-digit code from your email.");
+      if (!/^\d{6}$/.test(token)) throw new Error("Enter the 6-digit code from your email.");
       const { data, error } = await client.auth.verifyOtp({ email, token, type: "email" });
       if (error) throw error;
       if (data.user) await ensureProfile(data.user);
