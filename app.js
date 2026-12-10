@@ -15,7 +15,20 @@ window.lenlangReplaceData=next=>{data=Object.assign({},defaults,next||{});localS
 function notify(t){$("toast").textContent=t;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2300)}
 function page(p){document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===p));document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));if(p==="words")renderWords();if(p==="progress")history();window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.page)));document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.go)));
-function stats(){$("minutes").textContent=data.minutes;$("wordCount").textContent=data.words.length;$("sessionCount").textContent=data.sessions;$("pMinutes").textContent=data.minutes;$("pWords").textContent=data.words.length;$("pSessions").textContent=data.sessions;recent();history()}
+function stats(){
+ $("minutes").textContent=data.minutes;$("wordCount").textContent=data.words.length;$("sessionCount").textContent=data.sessions;
+ $("pMinutes").textContent=data.minutes;$("pWords").textContent=data.words.length;$("pSessions").textContent=data.sessions;
+ const now=new Date(),dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),weekStart=dayStart-6*86400000;
+ const duration=h=>Number(h.duration_seconds)||Number(h.minutes||0)*60;
+ const today=Math.round(data.history.filter(h=>new Date(h.date).getTime()>=dayStart).reduce((n,h)=>n+duration(h),0)/60);
+ const week=Math.round(data.history.filter(h=>new Date(h.date).getTime()>=weekStart).reduce((n,h)=>n+duration(h),0)/60);
+ const target=Number(window.lenlangProfile?.daily_goal_minutes)||10;
+ if($("dailyGoalMinutes"))$("dailyGoalMinutes").textContent=today;
+ if($("dailyGoalTarget"))$("dailyGoalTarget").textContent=target;
+ if($("weeklyMinutes"))$("weeklyMinutes").textContent=week;
+ if($("dailyGoalBar"))$("dailyGoalBar").style.width=Math.min(100,Math.round(today/target*100))+"%";
+ recent();history()
+}
 function recent(){let el=$("recent");if(!data.history.length){el.textContent="✧  Your completed practice sessions will appear here.";return}let h=data.history[0];el.textContent=h.language+" · "+h.topic+" · "+h.minutes+" min · "+new Date(h.date).toLocaleDateString()}
 function history(){let el=$("history");if(!el)return;el.innerHTML="";if(!data.history.length){el.innerHTML='<div class="empty">No sessions yet. Your completed practice will appear here.</div>';return}data.history.forEach(h=>{let r=document.createElement("div");r.className="history-row";let a=document.createElement("b");a.textContent=h.language+" · "+h.topic;let b=document.createElement("span");b.textContent=h.minutes+" min · "+new Date(h.date).toLocaleDateString();r.append(a,b);el.append(r)})}
 function message(who,text,note){let box=document.createElement("div");box.className="bubble "+who;let b=document.createElement("b");b.textContent=who==="user"?"YOU":"LENLANG TUTOR";let p=document.createElement("p");p.textContent=text;box.append(b,p);if(note){let s=document.createElement("small");s.textContent=note;box.append(s)}$("feed").append(box);$("feed").scrollTop=$("feed").scrollHeight}
