@@ -34,6 +34,7 @@ jobs:
           grep -q 'language_preferences' supabase/migrations/202612100001_profile_goals_voice.sql
           grep -q 'learning_goals' supabase/migrations/202612100001_profile_goals_voice.sql
           grep -q 'goal_milestones' supabase/migrations/202612100001_profile_goals_voice.sql
+          grep -q 'corrections_session_id_idx' supabase/migrations/202612100002_foreign_key_indexes.sql
           grep -q 'enable row level security' supabase/migrations/202612100001_profile_goals_voice.sql
           grep -q 'verify' auth.js
           grep -q 'speaking_comfort' cloud-sync.js
