@@ -69,7 +69,7 @@ function onboarding(){
 async function loadGoals(){
  const box=$("goalTimeline");if(!box||!user||!client)return;
  const g=await client.from("learning_goals").select("*").eq("user_id",user.id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
- if(g.error)throw g.error;if(!g.data){box.textContent="No active goal yet. Complete onboarding to create one.";return}
+ if(g.error)throw g.error;if(!g.data){box.textContent="No active goal yet. Complete onboarding to create one.";if($("dashboardGoal"))$("dashboardGoal").textContent="Set a learning goal";if($("dashboardGoalDate"))$("dashboardGoalDate").textContent="Complete onboarding to choose a target date.";return}if($("dashboardGoal"))$("dashboardGoal").textContent=g.data.title;if($("dashboardGoalDate"))$("dashboardGoalDate").textContent="Target date: "+new Date(g.data.target_date+"T12:00:00").toLocaleDateString();
  const m=await client.from("goal_milestones").select("*").eq("user_id",user.id).eq("goal_id",g.data.id).order("due_date");
  if(m.error)throw m.error;box.replaceChildren();
  const heading=document.createElement("p");heading.textContent=g.data.title+" · Target "+new Date(g.data.target_date+"T12:00:00").toLocaleDateString();box.append(heading);
