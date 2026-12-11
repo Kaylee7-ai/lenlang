@@ -37,13 +37,13 @@ async function loadLearning(){
    const code=targetCode(),today=new Date().toISOString().slice(0,10);
    const [sc,wod,stories,culture,challenges,placement]=await Promise.all([
     state.client.from("learning_scenarios").select("*").eq("language_code",code).eq("is_published",true),
-    state.client.from("learning_words_of_day").select("*").eq("language_code",code).eq("publish_date",today).limit(1),
+    state.client.from("learning_words_of_day").select("*").eq("language_code",code).order("publish_date"),
     state.client.from("learning_stories").select("*").eq("language_code",code).eq("is_published",true),
     state.client.from("learning_culture_lessons").select("*").eq("language_code",code).eq("is_published",true),
-    state.client.from("learning_daily_challenges").select("*").eq("language_code",code).eq("challenge_date",today).limit(1),
+    state.client.from("learning_daily_challenges").select("*").eq("language_code",code).order("challenge_date"),
     state.client.from("learning_placement_questions").select("*").eq("language_code",code).order("sort_order")
    ]);
-   state.features.scenarios=sc.data||[];state.features.words=wod.data||[];state.features.stories=stories.data||[];state.features.culture=culture.data||[];state.features.challenges=challenges.data||[];state.features.placement=placement.data||[];
+   const dayIndex=Math.floor(Date.now()/86400000);state.features.scenarios=sc.data||[];state.features.words=(wod.data||[]).length?[wod.data[dayIndex%(wod.data||[]).length]]:[];state.features.stories=stories.data||[];state.features.culture=culture.data||[];state.features.challenges=(challenges.data||[]).length?[challenges.data[dayIndex%(challenges.data||[]).length]]:[];state.features.placement=placement.data||[];
    if(state.user){
     const [p,a,reviews,mistakes,certificates,challengeCompletions]=await Promise.all([
      state.client.from("lesson_progress").select("*").eq("user_id",state.user.id),
