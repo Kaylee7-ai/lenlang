@@ -196,3 +196,6 @@ button{touch-action:manipulation}
 .pair-quality-note{padding:15px;border-left:3px solid #9b87ee;background:#ffffff08;border-radius:8px}
 .success-text{color:#72d9b0!important;font-weight:700}
 @media(max-width:600px){.pair-course-panel{padding:16px}.pair-lesson{padding:14px}}
+
+.pronunciation-practice{display:grid;gap:8px;padding:12px;border-radius:12px;background:#ffffff08}
+.pronunciation-practice button{width:100%;text-align:center}
