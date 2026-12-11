@@ -71,6 +71,7 @@ function onboarding(){
  const p=document.querySelector("header .privacy");if(p)p.textContent="● Cloud-synced learning";
  const d=document.querySelector("#profile .lead");if(d)d.textContent="Your learning profile and progress sync to your account.";
  loadGoals().catch(e=>console.warn("Goal timeline unavailable:",e));
+ window.dispatchEvent(new CustomEvent("lenlang:profile-ready",{detail:profile}));
 }
 async function loadGoals(){
  const box=$("goalTimeline");if(!box||!user||!client)return;
