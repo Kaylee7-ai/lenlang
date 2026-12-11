@@ -1,10 +1,11 @@
-const CACHE_NAME = "lenlang-shell-v8-discover";
+const CACHE_NAME = "lenlang-shell-v9-onboarding";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./learning.js",
+  "./navigation.js",
   "./auth.js",
   "./cloud-sync.js",
   "./supabase-config.js",
