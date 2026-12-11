@@ -40,14 +40,13 @@ layer.innerHTML = `
     <form id="accountForm" novalidate>
       <div id="nameField"><label>Display name<input name="displayName" autocomplete="name" maxlength="60" required></label></div>
       <label>Email address<input name="email" type="email" autocomplete="email" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
       <label id="confirmField">Confirm password<input name="passwordConfirm" type="password" autocomplete="new-password" minlength="10"></label>
-      <label id="otpField" hidden>Email verification code<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code"></label>
       <button class="account-submit" type="submit">Create account</button>
     </form>
     <button class="account-switch" type="button" id="accountSwitch">Already have an account? Sign in</button>
     <button class="account-switch" type="button" id="accountRecovery">Forgot password?</button>
-    <button class="account-switch" type="button" id="accountResend" hidden>Resend verification code</button>
+    <button class="account-switch" type="button" id="accountResend" hidden>Resend confirmation link</button>
     <p class="account-message" id="accountMessage" role="status" aria-live="polite"></p>
   </section>`;
 document.body.append(layer);
@@ -67,7 +66,6 @@ const form = layer.querySelector("#accountForm");
 const nameField = layer.querySelector("#nameField");
 const emailField = form.elements.email.closest("label");
 const confirmField = layer.querySelector("#confirmField");
-const otpField = layer.querySelector("#otpField");
 const resendBtn = layer.querySelector("#accountResend");
 const submit = form.querySelector("button[type=submit]");
 const switchBtn = layer.querySelector("#accountSwitch");
@@ -94,27 +92,24 @@ function say(text, error = false) {
 }
 function setMode(next) {
   mode = next;
-  const titles = {signup:'Create your account',login:'Welcome back',reset:'Reset your password',update:'Choose a new password',verify:'Verify your email'};
+  const titles = {signup:'Create your account',login:'Welcome back',reset:'Reset your password',update:'Choose a new password'};
   layer.querySelector('#accountTitle').textContent = titles[next] || 'Your account';
   layer.querySelector('.account-intro').textContent =
     next === 'reset' ? 'A password reset link will be sent if the email is registered.' :
     next === 'update' ? 'Choose a new password for your account.' :
-    next === 'verify' ? 'Enter the six-digit code sent to your email address.' :
     'Your account will keep your learning profile separate from other users.';
   nameField.hidden = next !== 'signup';
   emailField.hidden = next === 'update';
-  form.elements.email.readOnly = next === 'verify';
+  form.elements.email.readOnly = false;
   form.elements.email.required = next !== 'update';
   confirmField.hidden = next !== 'signup';
-  otpField.hidden = next !== 'verify';
-  resendBtn.hidden = next !== 'verify';
-  form.elements.otp.required = next === 'verify';
+  resendBtn.hidden = true;
   form.elements.passwordConfirm.required = next === 'signup';
   form.elements.displayName.required = next === 'signup';
-  form.elements.password.required = next !== 'reset' && next !== 'verify';
-  form.elements.password.closest('label').hidden = next === 'reset' || next === 'verify';
-  submit.textContent = next === 'signup' ? 'Create account' : next === 'login' ? 'Sign in' : next === 'update' ? 'Update password' : next === 'verify' ? 'Verify code' : 'Send reset link';
-  switchBtn.hidden = next === 'reset' || next === 'update' || next === 'verify';
+  form.elements.password.required = next !== 'reset';
+  form.elements.password.closest('label').hidden = next === 'reset';
+  submit.textContent = next === 'signup' ? 'Create account' : next === 'login' ? 'Sign in' : next === 'update' ? 'Update password' : 'Send reset link';
+  switchBtn.hidden = next === 'reset' || next === 'update';
   switchBtn.textContent = next === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account';
   recoveryBtn.hidden = next !== 'login';
   say('');
@@ -136,9 +131,9 @@ resendBtn.addEventListener("click", async () => {
   if (!email) return say("Enter your email address first.", true);
   resendBtn.disabled = true;
   try {
-    const { error } = await client.auth.resend({ type: "signup", email });
+    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
     if (error) throw error;
-    say("If the account is awaiting verification, a fresh code has been sent. Check your inbox and spam folder.");
+    say("If your account is awaiting verification, a fresh confirmation link has been sent. Check your inbox and spam folder.");
   } catch (error) {
     say(error.message || "Could not resend the code. Please wait before trying again.", true);
   } finally {
@@ -209,21 +204,13 @@ form.addEventListener("submit", async event => {
   if (mode !== 'update' && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return say('Enter a valid email address.', true);
   if (mode === "signup" && displayName.length < 2) return say("Display name must be at least 2 characters.", true);
   if (mode === "signup" && password !== passwordConfirm) return say("The passwords do not match.", true);
-  if (mode !== "reset" && mode !== "verify" && password.length < 10) return say("Use a password with at least 10 characters.", true);
+  if (mode !== "reset" && password.length < 8) return say("Use a password with at least 8 characters.", true);
 
   submit.disabled = true;
   submit.textContent = "Please wait…";
   say("");
   try {
-    if (mode === "verify") {
-      const token = String(fd.get("otp") || "").trim();
-      if (!/^\d{6}$/.test(token)) throw new Error("Enter the 6-digit code from your email.");
-      const { data, error } = await client.auth.verifyOtp({ email, token, type: "email" });
-      if (error) throw error;
-      if (data.user) await ensureProfile(data.user);
-      say("Email verified. Your account is ready.");
-      setTimeout(close, 900);
-    } else if (mode === 'update') {
+    if (mode === 'update') {
       const { error } = await client.auth.updateUser({ password });
       if (error) throw error;
       say('Password updated successfully.');
@@ -244,7 +231,8 @@ form.addEventListener("submit", async event => {
         form.elements.email.value = email;
         setMode("verify");
         form.elements.email.value = email;
-        say("A 6-digit verification code has been sent. Check your inbox and spam folder.");
+        resendBtn.hidden = false;
+        say("A confirmation link has been sent. Open it from your email, then return here to sign in.");
       }
     } else if (mode === "login") {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -258,12 +246,12 @@ form.addEventListener("submit", async event => {
       if (error) throw error;
       say("If the address is registered, a password-reset email will arrive shortly.");
     }
-    if (mode !== "verify") form.reset();
+    form.reset();
   } catch (error) {
     say(error.message || "Account request failed. Please try again.", true);
   } finally {
     submit.disabled = false;
-    submit.textContent = mode === "signup" ? "Create account" : mode === "login" ? "Sign in" : mode === "update" ? "Update password" : mode === "verify" ? "Verify code" : "Send reset link";
+    submit.textContent = mode === "signup" ? "Create account" : mode === "login" ? "Sign in" : mode === "update" ? "Update password" : "Send reset link";
   }
 });
 
