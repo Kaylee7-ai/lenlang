@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const STORE="lenlang_learning_v1";
-const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||(function(){try{return JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}").target_language||"fr"}catch(e){return "fr"}})(),courses:[],units:[],lessons:[],progress:{},attempts:[],features:{scenarios:[],words:[],stories:[],culture:[],challenges:[],placement:[],reviews:[],cloudMistakes:[],certificates:[],challengeCompletions:[]},currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
+const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||(function(){try{return JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}").target_language||"en"}catch(e){return "fr"}})(),courses:[],units:[],lessons:[],progress:{},attempts:[],features:{scenarios:[],words:[],stories:[],culture:[],challenges:[],placement:[],reviews:[],cloudMistakes:[],certificates:[],challengeCompletions:[]},currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
 const langNames={fr:"French",es:"Spanish",en:"English",de:"German",it:"Italian",pt:"Portuguese",ja:"Japanese",ko:"Korean",zh:"Mandarin Chinese",ar:"Arabic",hi:"Hindi",sw:"Swahili",tw:"Twi",gaa:"Ga",ee:"Ewe",ha:"Hausa",yo:"Yoruba"};
 function local(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch(e){return {progress:{},attempts:[],mistakes:[]}}}
 function saveLocal(){const d=local();d.progress=state.progress;d.attempts=state.attempts.slice(-100);localStorage.setItem(STORE,JSON.stringify(d))}
