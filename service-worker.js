@@ -1,4 +1,4 @@
-const CACHE_NAME = "lenlang-shell-v16-adaptive-tutor";
+const CACHE_NAME = "lenlang-shell-v17-language-name-fallback";
 const APP_SHELL = [
   "./",
   "./index.html",
