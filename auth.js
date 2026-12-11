@@ -215,6 +215,7 @@ form.addEventListener("submit", async event => {
       if (error) throw error;
       say('Password updated successfully.');
     } else if (mode === "signup") {
+      // Email verification is completed through Supabase's single-use confirmation link.
       const { data, error } = await client.auth.signUp({
         email, password,
         options: {
