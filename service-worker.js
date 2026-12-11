@@ -1,4 +1,4 @@
-const CACHE_NAME = "lenlang-shell-v5-learning";
+const CACHE_NAME = "lenlang-shell-v6-learning";
 const APP_SHELL = [
   "./",
   "./index.html",
