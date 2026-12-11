@@ -2,14 +2,14 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const STORE="lenlang_learning_v1";
-const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||"fr",courses:[],units:[],lessons:[],progress:{},attempts:[],features:{scenarios:[],words:[],stories:[],culture:[],challenges:[],placement:[],reviews:[],cloudMistakes:[],certificates:[],challengeCompletions:[]},currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
+const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||(function(){try{return JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}").target_language||"fr"}catch(e){return "fr"}})(),courses:[],units:[],lessons:[],progress:{},attempts:[],features:{scenarios:[],words:[],stories:[],culture:[],challenges:[],placement:[],reviews:[],cloudMistakes:[],certificates:[],challengeCompletions:[]},currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
 const langNames={fr:"French",es:"Spanish",en:"English",de:"German",it:"Italian",pt:"Portuguese",ja:"Japanese",ko:"Korean",zh:"Mandarin Chinese",ar:"Arabic",hi:"Hindi",sw:"Swahili",tw:"Twi",gaa:"Ga",ee:"Ewe",ha:"Hausa",yo:"Yoruba"};
 function local(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch(e){return {progress:{},attempts:[],mistakes:[]}}}
 function saveLocal(){const d=local();d.progress=state.progress;d.attempts=state.attempts.slice(-100);localStorage.setItem(STORE,JSON.stringify(d))}
 function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
 function showToast(t){const el=$("toast");if(el){el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2400)}}
 function targetCode(){return state.language}
-function setLanguage(code){state.language=code;localStorage.setItem("lenlang_learning_language",code);loadLearning()}
+function setLanguage(code){state.language=code;state.currentLesson=null;localStorage.setItem("lenlang_learning_language",code);renderCourse();renderQuizHome();renderRevision();renderLearningStats();renderFeatureHub();loadLearning()}
 function init(){
  document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.page==="learn")renderCourse();if(b.dataset.page==="explore")renderFeatureHub();if(b.dataset.page==="quizzes")renderQuizHome();if(b.dataset.page==="revision")renderRevision()}));
  const select=$("learnLanguage");if(select){select.value=state.language;select.addEventListener("change",()=>setLanguage(select.value))}
@@ -18,7 +18,8 @@ function init(){
  $("lessonBack")?.addEventListener("click",()=>{state.currentLesson=null;renderCourse();});
  $("quizExit")?.addEventListener("click",()=>{showArea("quizHome");});
  window.addEventListener("lenlang:auth",e=>{state.client=window.lenlangClient||null;state.user=e.detail?.user||null;loadLearning()});
- window.addEventListener("lenlang:profile-ready",e=>{if(!localStorage.getItem("lenlang_learning_language")&&e.detail?.target_language){state.language=e.detail.target_language;const s=$("learnLanguage");if(s)s.value=state.language}loadLearning()});
+ window.addEventListener("lenlang:profile-ready",e=>{const target=e.detail?.target_language;if(target){state.language=target;localStorage.setItem("lenlang_learning_language",target);const s=$("learnLanguage");if(s)s.value=target}loadLearning()});
+ window.addEventListener("lenlang:first-setup-complete",e=>{const setup=e.detail||{};if(setup.target_language){state.language=setup.target_language;localStorage.setItem("lenlang_learning_language",setup.target_language);const s=$("learnLanguage");if(s)s.value=setup.target_language}state.currentLesson=null;renderCourse();renderQuizHome();renderRevision();renderLearningStats();renderFeatureHub();loadLearning()});
  if(window.lenlangClient){state.client=window.lenlangClient;state.user=window.lenlangCurrentUser||null}
  loadLearning();
 }
@@ -72,7 +73,7 @@ function lessonsForCourse(course){if(!course)return [];const unitIds=state.units
 function completed(id){return state.progress[id]?.status==="completed"}
 function renderCourse(){
  const course=courseForLanguage(),wrap=$("courseArea");if(!wrap)return;wrap.replaceChildren();showArea("courseArea");
- if(!course){wrap.append(node("div","empty-course","The "+(langNames[targetCode()]||"selected language")+" course is being prepared. Choose French or Spanish for the first complete A1 learning packs."));return}
+ if(!course){const setup=(()=>{try{return JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){return {}}})();const support=setup.explanation_language||window.lenlangProfile?.explanation_language||"en";const supportName=langNames[support]||({gaa:"Ga",tw:"Twi"})[support]||support;wrap.append(node("div","empty-course","Your selected learning language is "+(langNames[targetCode()]||targetCode())+". Your teaching language is "+supportName+". The complete "+(langNames[targetCode()]||targetCode())+" course has not been published yet. Lenlang will not replace it with French or another language. Your selection is saved; this course pack is still being prepared."));if($("learnCompleted"))$("learnCompleted").textContent="0";if($("learnTotal"))$("learnTotal").textContent="0";return}
  const ls=lessonsForCourse(course),done=ls.filter(l=>completed(l.id)).length;
  const hero=node("div","learn-course-hero");const tag=node("p","eyebrow",course.language_name.toUpperCase()+" · "+course.cefr_level+" FOUNDATION");const h=node("h2","",course.title);const desc=node("p","",course.description);const track=node("div","learn-track");const fill=node("i");fill.style.width=(ls.length?done/ls.length*100:0)+"%";track.append(fill);const count=node("small","",done+" of "+ls.length+" lessons completed");hero.append(tag,h,desc,track,count);wrap.append(hero);
  const grouped={};ls.forEach(l=>(grouped[l.unit_id]||(grouped[l.unit_id]=[])).push(l));
