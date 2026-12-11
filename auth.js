@@ -261,3 +261,5 @@ form.addEventListener("submit", async event => {
 });
 
 renderAccountState();
+
+// Email verification uses a single-use confirmation link; no code-entry screen is required.
