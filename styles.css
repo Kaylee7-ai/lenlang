@@ -178,3 +178,21 @@ button{touch-action:manipulation}
 @media print{body *{visibility:hidden!important}.certificate-print,.certificate-print *{visibility:visible!important}.certificate-print{position:absolute;inset:0;width:100%;margin:0;padding:50px;background:#f5f0e6!important;color:#1c2440!important;print-color-adjust:exact}}
 
 .page{display:none!important}.page.active{display:block!important}
+
+
+/* Pair-specific curriculum */
+.pair-course-panel{display:grid;gap:16px;padding:clamp(18px,3vw,28px);border:1px solid #ffffff1c;border-radius:20px;background:radial-gradient(circle at 100% 0%,#7963c522,transparent 38%),linear-gradient(145deg,#1a2035,#101625);color:#f6f5ff}
+.pair-course-panel h2{font-size:clamp(23px,4vw,32px);line-height:1.15;margin:0}
+.pair-course-panel .muted{color:#b7bfd3;line-height:1.7}
+.pair-lesson{display:grid;gap:11px;padding:18px;margin-top:14px;border:1px solid #ffffff1a;border-radius:15px;background:#ffffff08}
+.pair-lesson h3{font-size:19px;margin:0}
+.pair-lesson h4{font-size:13px;color:#c5b8ff;margin:8px 0 0}
+.pair-lesson p{line-height:1.75;white-space:pre-wrap}
+.pair-lesson .reading-text{font-size:15px;line-height:1.9;white-space:pre-wrap}
+.pair-lesson button{width:100%;text-align:left;margin:3px 0}
+.pair-stats{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#ffffff0b}
+.pair-stats strong{font-size:24px;color:#c5b8ff}
+.pair-stats span{font-size:12px;color:#b7bfd3}
+.pair-quality-note{padding:15px;border-left:3px solid #9b87ee;background:#ffffff08;border-radius:8px}
+.success-text{color:#72d9b0!important;font-weight:700}
+@media(max-width:600px){.pair-course-panel{padding:16px}.pair-lesson{padding:14px}}
