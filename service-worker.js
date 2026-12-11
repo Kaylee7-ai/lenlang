@@ -1,9 +1,10 @@
-const CACHE_NAME = "lenlang-shell-v2-realtime";
+const CACHE_NAME = "lenlang-shell-v3-learning";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./learning.js",
   "./auth.js",
   "./cloud-sync.js",
   "./supabase-config.js",
