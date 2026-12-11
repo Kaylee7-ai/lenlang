@@ -169,14 +169,15 @@ async function finishQuiz(){
  result.append(node("p","muted",passed?(state.quizLesson?"Excellent work. You have unlocked the next lesson.":"Great practice. Keep building your skills."):"You need 70% to pass this lesson. Review the explanations and try again."));
  const actions=node("div","quiz-result-actions");const again=node("button","secondary","Try another quiz");again.addEventListener("click",()=>startQuiz(null,"mixed"));const back=node("button","primary","Back to learning");back.addEventListener("click",()=>{if(state.quizLesson){renderCourse()}else showArea("quizHome")});actions.append(again,back);result.append(actions);
 }
+function reviewItems(){const d=local(),localItems=d.mistakes||[],cloudItems=state.attempts.flatMap(a=>Array.isArray(a.answers)?a.answers:[]).filter(a=>!a.correct&&a.question_data).map(a=>({...a,created_at:a.created_at||new Date().toISOString()}));const all=localItems.concat(cloudItems);const seen=new Set();return all.filter(m=>{const key=(m.question||"")+"|"+(m.lesson_id||"");if(seen.has(key))return false;seen.add(key);return Boolean(m.question_data)})}
 function renderRevision(){
- const el=$("revisionArea");if(!el)return;el.replaceChildren();const d=local(),mistakes=d.mistakes||[];
+ const el=$("revisionArea");if(!el)return;el.replaceChildren();const mistakes=reviewItems();
  const card=node("div","revision-summary");card.append(node("p","eyebrow","SMART REVIEW"),node("h2","",mistakes.length+" items to revisit"),node("p","muted",mistakes.length?"Your missed answers are collected here so you can practise them again.":"No missed answers yet. Complete a quiz and Lenlang will build your personal review list."));
  if(mistakes.length){const list=node("div","revision-list");mistakes.slice(-8).reverse().forEach(m=>{const row=node("div","revision-row");row.append(node("strong","",m.question),node("small","",m.explanation||"Review this question."));list.append(row)});card.append(list)}
  el.append(card);
 }
 function startRevision(){
- const d=local(),mistakes=d.mistakes||[];if(!mistakes.length){showToast("Complete a quiz first to build your review list.");return}
+ const mistakes=reviewItems();if(!mistakes.length){showToast("Complete a quiz first to build your review list.");return}
  const qs=mistakes.slice(-10).map(m=>m.question_data).filter(Boolean);
  if(!qs.length){showToast("Your older mistakes need a new quiz attempt to create review questions.");return}
  state.quiz=qs;state.quizIndex=0;state.answers=[];state.quizSource="revision";state.quizLesson=null;state.quizType="revision";renderQuestion();showArea("quizPlay");
