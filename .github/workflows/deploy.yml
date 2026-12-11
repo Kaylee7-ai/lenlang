@@ -19,6 +19,7 @@ jobs:
       - name: Validate frontend JavaScript syntax
         run: |
           node --check app.js
+          node --check learning.js
           node --check supabase-config.js
           node --input-type=module --check < auth.js
           node --input-type=module --check < cloud-sync.js
@@ -38,6 +39,8 @@ jobs:
           grep -q 'enable row level security' supabase/migrations/202612100001_profile_goals_voice.sql
           grep -q 'verify' auth.js
           grep -q 'speaking_comfort' cloud-sync.js
+          grep -q 'enable row level security' supabase/migrations/202612110002_learning_content_quizzes_revision.sql
+          grep -q 'learning_courses' supabase/migrations/202612110002_learning_content_quizzes_revision.sql
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
