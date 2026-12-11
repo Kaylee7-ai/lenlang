@@ -1,4 +1,4 @@
-const CACHE_NAME = "lenlang-shell-v14-pair-curriculum";
+const CACHE_NAME = "lenlang-shell-v15-pair-tutor-sync";
 const APP_SHELL = [
   "./",
   "./index.html",
