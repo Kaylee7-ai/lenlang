@@ -144,7 +144,7 @@ async function connectRealtime(){
 async function start(){
  if(active)return;
  if(!window.lenlangCurrentUser){window.dispatchEvent(new CustomEvent("lenlang:require-auth"));notify("Create an account or sign in to begin a live lesson.");return}
- syncTutorLanguageControls();lang=$("language").value;active=true;paused=false;seconds=0;conversation=[];$("roomTitle").textContent=names[lang]+" live conversation";
+ syncTutorLanguageControls();lang=$("language").value;active=true;paused=false;seconds=0;conversation=[];$("roomTitle").textContent=(names[lang]||$("language").selectedOptions[0]?.textContent||"Your language")+" live conversation";
  $("startBtn").disabled=true;$("startBtn").textContent="Connecting…";$("pauseBtn").disabled=true;$("endBtn").disabled=true;$("voiceHint").textContent="Starting your private live voice session…";state("connecting");
  try{await connectRealtime();$("startBtn").textContent="Session active";$("pauseBtn").disabled=false;$("endBtn").disabled=false;timer=setInterval(()=>{if(active&&!paused)seconds++;const m=String(Math.floor(seconds/60)).padStart(2,"0"),s=String(seconds%60).padStart(2,"0");if($("sessionTimer"))$("sessionTimer").textContent=m+":"+s},1000);if($("sessionTimer"))$("sessionTimer").textContent="00:00"}
  catch(error){stopRealtime();active=false;paused=false;$("startBtn").disabled=false;$("startBtn").textContent="♩  Start live session";$("pauseBtn").disabled=true;$("endBtn").disabled=true;state("error");$("voiceHint").textContent=error?.message||"Could not start live voice. Check your connection and microphone permission.";notify($("voiceHint").textContent)}
@@ -156,7 +156,7 @@ function pause(){
 }
 function finish(store){
  if(!active)return;active=false;paused=false;clearInterval(timer);stopRealtime();
- if(store){let mins=Math.max(1,Math.round(seconds/60));data.minutes+=mins;data.sessions++;data.history.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),minutes:mins,language:names[lang],topic:$("topic").value,duration_seconds:seconds});data.history=data.history.slice(0,40);save();persistTutorProgress(seconds).then(()=>notify("Session and language-pair progress saved.")).catch(()=>notify("Session saved on this device. Cloud course progress could not sync."))}
+ if(store){let mins=Math.max(1,Math.round(seconds/60));data.minutes+=mins;data.sessions++;data.history.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),minutes:mins,language:names[lang]||$("language").selectedOptions[0]?.textContent||lang,topic:$("topic").value,duration_seconds:seconds});data.history=data.history.slice(0,40);save();persistTutorProgress(seconds).then(()=>notify("Session and language-pair progress saved.")).catch(()=>notify("Session saved on this device. Cloud course progress could not sync."))}
  $("startBtn").disabled=false;$("startBtn").textContent="♩  Start live session";$("pauseBtn").disabled=true;$("pauseBtn").textContent="Pause";$("endBtn").disabled=true;$("retryTutor").hidden=true;$("textFallback").hidden=true;state("ended");
  if($("sessionTimer"))$("sessionTimer").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");$("voiceHint").textContent="Session ended. Your microphone is off.";
 }
