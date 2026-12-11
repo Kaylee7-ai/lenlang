@@ -11,6 +11,7 @@ function showToast(t){const el=$("toast");if(el){el.textContent=t;el.classList.a
 function targetCode(){return state.language}
 function setLanguage(code){state.language=code;localStorage.setItem("lenlang_learning_language",code);loadLearning()}
 function init(){
+ document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.page==="learn")renderCourse();if(b.dataset.page==="quizzes")renderQuizHome();if(b.dataset.page==="revision")renderRevision()}));
  const select=$("learnLanguage");if(select){select.value=state.language;select.addEventListener("change",()=>setLanguage(select.value))}
  $("quizStart")?.addEventListener("click",()=>startQuiz(null,$("quizFormat")?.value||"mixed"));
  $("revisionStart")?.addEventListener("click",startRevision);
@@ -103,24 +104,24 @@ function startQuiz(lesson,type){
  if(type==="mixed")pool=pool.filter(q=>q.type==="choice"||q.type==="text"||q.type==="reading");
  if(!pool.length){showToast("There are no questions in this category yet.");return}
  pool=pool.sort(()=>Math.random()-.5).slice(0,lesson?pool.length:Math.min(5,pool.length));
- state.quiz=pool;state.quizIndex=0;state.answers=[];state.quizSource=lesson?"lesson":"centre";state.quizLesson=lesson||null;renderQuestion();showArea("quizPlay");
+ state.quiz=pool;state.quizIndex=0;state.answers=[];state.quizType=type;state.quizSource=lesson?"lesson":"centre";state.quizLesson=lesson||null;renderQuestion();showArea("quizPlay");
 }
 function renderQuestion(){
  const wrap=$("quizPlay");wrap.replaceChildren();const q=state.quiz[state.quizIndex];if(!q)return;
  const top=node("div","quiz-progress-head");top.append(node("span","eyebrow","QUESTION "+(state.quizIndex+1)+" OF "+state.quiz.length));const pct=node("span","",Math.round(state.quizIndex/state.quiz.length*100)+"%");top.append(pct);const bar=node("div","learn-track");const fill=node("i");fill.style.width=(state.quizIndex/state.quiz.length*100)+"%";bar.append(fill);wrap.append(top,bar,node("h2","quiz-question",q.prompt));
- let selected=null;
+ let selectedValue=null;
  const options=node("div","quiz-options");
  if(q.type==="text"){
-  const input=node("input","quiz-answer");input.type="text";input.placeholder="Type your answer…";input.autocomplete="off";options.append(input);selected=()=>input.value.trim();
+  const input=node("input","quiz-answer");input.type="text";input.placeholder="Type your answer…";input.autocomplete="off";options.append(input);const getSelected=()=>input.value.trim();
  }else{
-  (q.options||[]).forEach((opt,i)=>{const b=node("button","quiz-option",opt);b.type="button";b.addEventListener("click",()=>{selected=i;options.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")});options.append(b)});selected=()=>selected;
+  (q.options||[]).forEach((opt,i)=>{const b=node("button","quiz-option",opt);b.type="button";b.addEventListener("click",()=>{selectedValue=i;options.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")});options.append(b)});const getSelected=()=>selectedValue;
  }
  wrap.append(options);const feedback=node("div","quiz-feedback");feedback.hidden=true;wrap.append(feedback);
  const check=node("button","primary quiz-check","Check answer");check.addEventListener("click",()=>{
-  const val=typeof selected==="function"?selected():selected;
+  const val=getSelected();
   if(val===null||val===undefined||val===""){showToast("Choose or type an answer first.");return}
   const correct=q.type==="text"?(q.accepted||[]).some(x=>x.toLowerCase().trim()===String(val).toLowerCase().trim()):Number(val)===Number(q.answer);
-  state.answers.push({question:q.prompt,answer:val,correct,lesson_id:q.lesson_id,explanation:q.explanation||""});
+  state.answers.push({question:q.prompt,answer:val,correct,lesson_id:q.lesson_id,explanation:q.explanation||"",question_data:q});
   feedback.hidden=false;feedback.className="quiz-feedback "+(correct?"is-correct":"is-wrong");feedback.append(node("strong","",correct?"Correct!":"Not quite — keep learning."),node("p","",q.explanation||"Review the lesson and try again."));
   options.querySelectorAll("button").forEach((b,i)=>{b.disabled=true;if(q.type!=="text"&&i===Number(q.answer))b.classList.add("answer-correct")});
   check.hidden=true;const next=node("button","primary quiz-check",state.quizIndex===state.quiz.length-1?"See my result":"Next question →");next.addEventListener("click",()=>{state.quizIndex++;if(state.quizIndex>=state.quiz.length)finishQuiz();else renderQuestion()});wrap.append(next);
@@ -154,9 +155,9 @@ function renderRevision(){
 }
 function startRevision(){
  const d=local(),mistakes=d.mistakes||[];if(!mistakes.length){showToast("Complete a quiz first to build your review list.");return}
- const qs=mistakes.slice(-10).map(m=>({type:"text",prompt:m.question,accepted:[],explanation:m.explanation||"Review the related lesson."}));
- showToast("Your review list is ready. Start a mixed quiz to strengthen these topics.");
- startQuiz(null,"mixed");
+ const qs=mistakes.slice(-10).map(m=>m.question_data).filter(Boolean);
+ if(!qs.length){showToast("Your older mistakes need a new quiz attempt to create review questions.");return}
+ state.quiz=qs;state.quizIndex=0;state.answers=[];state.quizSource="revision";state.quizLesson=null;state.quizType="revision";renderQuestion();showArea("quizPlay");
 }
 function renderLearningStats(){
  const total=state.lessons.length,done=Object.values(state.progress).filter(p=>p.status==="completed").length;
