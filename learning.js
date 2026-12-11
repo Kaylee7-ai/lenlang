@@ -1,0 +1,168 @@
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const STORE="lenlang_learning_v1";
+const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||"fr",courses:[],units:[],lessons:[],progress:{},attempts:[],currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
+const langNames={fr:"French",es:"Spanish",en:"English",de:"German",it:"Italian",pt:"Portuguese",ja:"Japanese",ko:"Korean",zh:"Mandarin Chinese",ar:"Arabic",hi:"Hindi",sw:"Swahili",tw:"Twi",gaa:"Ga",ee:"Ewe",ha:"Hausa",yo:"Yoruba"};
+function local(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch(e){return {progress:{},attempts:[],mistakes:[]}}}
+function saveLocal(){const d=local();d.progress=state.progress;d.attempts=state.attempts.slice(-100);localStorage.setItem(STORE,JSON.stringify(d))}
+function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+function showToast(t){const el=$("toast");if(el){el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2400)}}
+function targetCode(){return state.language}
+function setLanguage(code){state.language=code;localStorage.setItem("lenlang_learning_language",code);loadLearning()}
+function init(){
+ const select=$("learnLanguage");if(select){select.value=state.language;select.addEventListener("change",()=>setLanguage(select.value))}
+ $("quizStart")?.addEventListener("click",()=>startQuiz(null,$("quizFormat")?.value||"mixed"));
+ $("revisionStart")?.addEventListener("click",startRevision);
+ $("lessonBack")?.addEventListener("click",()=>{state.currentLesson=null;renderCourse();});
+ $("quizExit")?.addEventListener("click",()=>{showArea("quizHome");});
+ window.addEventListener("lenlang:auth",e=>{state.client=window.lenlangClient||null;state.user=e.detail?.user||null;loadLearning()});
+ if(window.lenlangClient){state.client=window.lenlangClient;state.user=window.lenlangCurrentUser||null}
+ loadLearning();
+}
+function showArea(which){["courseArea","lessonArea","quizHome","quizPlay","quizResult"].forEach(id=>{const el=$(id);if(el)el.hidden=id!==which})}
+async function loadLearning(){
+ if(state.busy)return;state.busy=true;
+ try{
+  if(!state.client&&window.lenlangClient)state.client=window.lenlangClient;
+  if(state.client){
+   const c=await state.client.from("learning_courses").select("*").eq("is_published",true).order("sort_order");
+   if(c.error)throw c.error;state.courses=c.data||[];
+   const u=await state.client.from("learning_units").select("*").order("sort_order");
+   if(u.error)throw u.error;state.units=u.data||[];
+   const l=await state.client.from("learning_lessons").select("*").order("sort_order");
+   if(l.error)throw l.error;state.lessons=l.data||[];
+   if(state.user){
+    const [p,a]=await Promise.all([
+     state.client.from("lesson_progress").select("*").eq("user_id",state.user.id),
+     state.client.from("quiz_attempts").select("*").eq("user_id",state.user.id).order("created_at",{ascending:false}).limit(60)
+    ]);
+    if(p.error)throw p.error;if(a.error)throw a.error;
+    state.progress={};(p.data||[]).forEach(x=>state.progress[x.lesson_id]=x);
+    state.attempts=a.data||[];
+   }else{
+    const d=local();state.progress=d.progress||{};state.attempts=d.attempts||[];
+   }
+  }else{
+   const d=local();state.progress=d.progress||{};state.attempts=d.attempts||[];
+  }
+  renderCourse();renderQuizHome();renderRevision();renderLearningStats();
+ }catch(err){console.error("Learning centre:",err);const status=$("learningStatus");if(status)status.textContent="Learning content could not load. Please refresh and try again."}
+ finally{state.busy=false}
+}
+function courseForLanguage(){return state.courses.find(c=>c.language_code===targetCode())}
+function lessonsForCourse(course){if(!course)return [];const unitIds=state.units.filter(u=>u.course_id===course.id).map(u=>u.id);return state.lessons.filter(l=>unitIds.includes(l.unit_id)).sort((a,b)=>a.sort_order-b.sort_order)}
+function completed(id){return state.progress[id]?.status==="completed"}
+function renderCourse(){
+ const course=courseForLanguage(),wrap=$("courseArea");if(!wrap)return;wrap.replaceChildren();showArea("courseArea");
+ if(!course){wrap.append(node("div","empty-course","The "+(langNames[targetCode()]||"selected language")+" course is being prepared. Choose French or Spanish for the first complete A1 learning packs."));return}
+ const ls=lessonsForCourse(course),done=ls.filter(l=>completed(l.id)).length;
+ const hero=node("div","learn-course-hero");const tag=node("p","eyebrow",course.language_name.toUpperCase()+" · "+course.cefr_level+" FOUNDATION");const h=node("h2","",course.title);const desc=node("p","",course.description);const track=node("div","learn-track");const fill=node("i");fill.style.width=(ls.length?done/ls.length*100:0)+"%";track.append(fill);const count=node("small","",done+" of "+ls.length+" lessons completed");hero.append(tag,h,desc,track,count);wrap.append(hero);
+ const grouped={};ls.forEach(l=>(grouped[l.unit_id]||(grouped[l.unit_id]=[])).push(l));
+ state.units.filter(u=>u.course_id===course.id).forEach(u=>{
+  const section=node("section","learn-unit");section.append(node("div","learn-unit-head"));section.firstChild.append(node("div","", "UNIT "+u.sort_order.toString().padStart(2,"0")),node("h3","",u.title),node("p","",u.description));
+  (grouped[u.id]||[]).forEach((l,i)=>{
+   const prev=(grouped[u.id]||[])[i-1],isLocked=prev&&!completed(prev.id),p=state.progress[l.id];
+   const card=node("article","lesson-card"+(completed(l.id)?" is-done":"")+(isLocked?" is-locked":""));
+   const icon=node("div","lesson-icon",completed(l.id)?"✓":l.lesson_type==="checkpoint"?"★":"✦");
+   const body=node("div","lesson-card-body");body.append(node("strong","",l.title),node("p","",l.estimated_minutes+" min · "+(l.lesson_type==="checkpoint"?"Checkpoint":"Lesson")));
+   const status=node("span","lesson-status",completed(l.id)?"Completed":isLocked?"Complete the previous lesson first":p?"In progress":"Not started");
+   const btn=node("button",completed(l.id)?"secondary":"primary",completed(l.id)?"Review lesson":isLocked?"Locked":"Start lesson");btn.type="button";btn.disabled=!!isLocked;btn.addEventListener("click",()=>openLesson(l));
+   card.append(icon,body,status,btn);section.append(card);
+  });
+  wrap.append(section);
+ });
+}
+function speak(text,lang){if(!("speechSynthesis" in window)){showToast("Audio playback is not supported by this browser.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang==="fr"?"fr-FR":lang==="es"?"es-ES":"en-US";u.rate=.82;speechSynthesis.speak(u)}
+function openLesson(lesson){
+ state.currentLesson=lesson;const c=lesson.content||{},wrap=$("lessonArea");wrap.replaceChildren();showArea("lessonArea");
+ const head=node("div","lesson-top");const back=node("button","text-button","← Back to course");back.addEventListener("click",()=>{state.currentLesson=null;renderCourse()});head.append(back,node("span","eyebrow",(langNames[targetCode()]||"Language")+" · "+lesson.estimated_minutes+" MIN"));wrap.append(head);
+ wrap.append(node("h2","lesson-title",lesson.title),node("p","lesson-intro",c.intro||""));
+ const objectives=node("div","lesson-objectives");objectives.append(node("strong","","By the end, you can:"));(c.objectives||[]).forEach(x=>objectives.append(node("span","objective-chip","✓ "+x)));wrap.append(objectives);
+ if(c.explanation){const panel=node("section","lesson-explain");panel.append(node("p","eyebrow","QUICK EXPLANATION"),node("p","",c.explanation));wrap.append(panel)}
+ if((c.vocabulary||[]).length){const sec=node("section","lesson-block");sec.append(node("h3","","Words to know"),node("p","muted","Listen, read the meaning, then try saying each expression."));const grid=node("div","vocab-learning-grid");c.vocabulary.forEach(v=>{const card=node("article","vocab-learning-card");const top=node("div","vocab-term");top.append(node("strong","",v.term));const play=node("button","audio-button","▶ Listen");play.type="button";play.addEventListener("click",()=>speak(v.term,targetCode()));top.append(play);card.append(top,node("p","",v.meaning));if(v.pronunciation)card.append(node("small","", "Pronunciation guide: "+v.pronunciation));if(v.example)card.append(node("p","vocab-example",v.example));grid.append(card)});sec.append(grid);wrap.append(sec)}
+ if((c.examples||[]).length){const sec=node("section","lesson-block");sec.append(node("h3","","See it in context"));c.examples.forEach(x=>{const row=node("div","example-row");row.append(node("strong","",x.target),node("span","",x.translation));const b=node("button","audio-button","▶");b.addEventListener("click",()=>speak(x.target,targetCode()));row.append(b);sec.append(row)});wrap.append(sec)}
+ if(c.reading){const sec=node("section","reading-card");sec.append(node("p","eyebrow","READ & UNDERSTAND"),node("h3","",c.reading.title),node("p","reading-text",c.reading.text));(c.reading.questions||[]).forEach(q=>sec.append(node("p","reading-question","Check: "+q.prompt)));wrap.append(sec)}
+ const quiz=node("div","lesson-cta");quiz.append(node("div","","Ready to check what you learned?"),node("p","muted","Pass with at least 70% to mark this lesson complete and unlock the next one."));const b=node("button","primary","Take lesson quiz →");b.addEventListener("click",()=>startQuiz(lesson,"mixed"));quiz.append(b);wrap.append(quiz);
+ if(completed(lesson.id))wrap.append(node("p","completion-note","✓ You have completed this lesson. You can revisit it at any time."));
+}
+function renderQuizHome(){
+ const el=$("quizHome");if(!el)return;el.replaceChildren();showArea("quizHome");
+ const types=[["mixed","Mixed practice","A balanced mix of question styles."],["choice","Quick choice","Check understanding with multiple choice."],["translation","Translation","Recall and type the right expression."],["reading","Reading comprehension","Read a short passage and answer questions."]];
+ const grid=node("div","quiz-type-grid");types.forEach(t=>{const card=node("button","quiz-type-card");card.type="button";card.append(node("span","quiz-type-icon",t[0]==="mixed"?"✦":t[0]==="choice"?"☷":t[0]==="translation"?"文":"▤"),node("strong","",t[1]),node("small","",t[2]));card.addEventListener("click",()=>startQuiz(null,t[0]));grid.append(card)});el.append(grid);
+ const recent=node("section","recent-quiz");recent.append(node("h3","","Your recent quiz results"));if(!state.attempts.length)recent.append(node("p","muted","Your quiz history will appear here after your first attempt."));else state.attempts.slice(0,5).forEach(a=>recent.append(node("div","recent-quiz-row",(a.quiz_type||"Quiz")+" · "+a.score+"% · "+new Date(a.created_at||Date.now()).toLocaleDateString())));el.append(recent);
+}
+function allQuestions(){
+ const pool=[];state.lessons.filter(l=>{const u=state.units.find(x=>x.id===l.unit_id);const c=state.courses.find(x=>x.id===u?.course_id);return c?.language_code===targetCode()}).forEach(l=>{(l.content?.questions||[]).forEach(q=>pool.push({...q,lesson_id:l.id,lesson_title:l.title}));(l.content?.reading?.questions||[]).forEach(q=>pool.push({...q,type:"reading",lesson_id:l.id,lesson_title:l.title}))});return pool;
+}
+function startQuiz(lesson,type){
+ let pool=lesson?((lesson.content?.questions||[]).concat((lesson.content?.reading?.questions||[]).map(q=>({...q,type:"reading"})))).map(q=>({...q,lesson_id:lesson.id,lesson_title:lesson.title})):allQuestions();
+ if(type==="choice")pool=pool.filter(q=>q.type==="choice");
+ if(type==="translation")pool=pool.filter(q=>q.type==="text");
+ if(type==="reading")pool=pool.filter(q=>q.type==="reading");
+ if(type==="mixed")pool=pool.filter(q=>q.type==="choice"||q.type==="text"||q.type==="reading");
+ if(!pool.length){showToast("There are no questions in this category yet.");return}
+ pool=pool.sort(()=>Math.random()-.5).slice(0,lesson?pool.length:Math.min(5,pool.length));
+ state.quiz=pool;state.quizIndex=0;state.answers=[];state.quizSource=lesson?"lesson":"centre";state.quizLesson=lesson||null;renderQuestion();showArea("quizPlay");
+}
+function renderQuestion(){
+ const wrap=$("quizPlay");wrap.replaceChildren();const q=state.quiz[state.quizIndex];if(!q)return;
+ const top=node("div","quiz-progress-head");top.append(node("span","eyebrow","QUESTION "+(state.quizIndex+1)+" OF "+state.quiz.length));const pct=node("span","",Math.round(state.quizIndex/state.quiz.length*100)+"%");top.append(pct);const bar=node("div","learn-track");const fill=node("i");fill.style.width=(state.quizIndex/state.quiz.length*100)+"%";bar.append(fill);wrap.append(top,bar,node("h2","quiz-question",q.prompt));
+ let selected=null;
+ const options=node("div","quiz-options");
+ if(q.type==="text"){
+  const input=node("input","quiz-answer");input.type="text";input.placeholder="Type your answer…";input.autocomplete="off";options.append(input);selected=()=>input.value.trim();
+ }else{
+  (q.options||[]).forEach((opt,i)=>{const b=node("button","quiz-option",opt);b.type="button";b.addEventListener("click",()=>{selected=i;options.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")});options.append(b)});selected=()=>selected;
+ }
+ wrap.append(options);const feedback=node("div","quiz-feedback");feedback.hidden=true;wrap.append(feedback);
+ const check=node("button","primary quiz-check","Check answer");check.addEventListener("click",()=>{
+  const val=typeof selected==="function"?selected():selected;
+  if(val===null||val===undefined||val===""){showToast("Choose or type an answer first.");return}
+  const correct=q.type==="text"?(q.accepted||[]).some(x=>x.toLowerCase().trim()===String(val).toLowerCase().trim()):Number(val)===Number(q.answer);
+  state.answers.push({question:q.prompt,answer:val,correct,lesson_id:q.lesson_id,explanation:q.explanation||""});
+  feedback.hidden=false;feedback.className="quiz-feedback "+(correct?"is-correct":"is-wrong");feedback.append(node("strong","",correct?"Correct!":"Not quite — keep learning."),node("p","",q.explanation||"Review the lesson and try again."));
+  options.querySelectorAll("button").forEach((b,i)=>{b.disabled=true;if(q.type!=="text"&&i===Number(q.answer))b.classList.add("answer-correct")});
+  check.hidden=true;const next=node("button","primary quiz-check",state.quizIndex===state.quiz.length-1?"See my result":"Next question →");next.addEventListener("click",()=>{state.quizIndex++;if(state.quizIndex>=state.quiz.length)finishQuiz();else renderQuestion()});wrap.append(next);
+ });
+ wrap.append(check);
+}
+async function finishQuiz(){
+ const total=state.quiz.length,correct=state.answers.filter(a=>a.correct).length,score=Math.round(correct/total*100),passed=score>=70;
+ const type=state.quizSource==="lesson"?"lesson":state.quizType||"mixed";
+ const attempt={quiz_type:type,score,total_questions:total,correct_answers:correct,answers:state.answers,created_at:new Date().toISOString()};
+ if(state.user&&state.client){
+  try{const r=await state.client.from("quiz_attempts").insert({user_id:state.user.id,lesson_id:state.quizLesson?.id||null,quiz_type:type,score,total_questions:total,correct_answers:correct,answers:state.answers});if(r.error)throw r.error;attempt.id=r.data?.id}catch(e){console.warn("Quiz attempt could not sync:",e);showToast("Result saved on this device; cloud sync needs attention.")}
+ }
+ state.attempts.unshift(attempt);
+ const missed=state.answers.filter(a=>!a.correct);const d=local();d.mistakes=(d.mistakes||[]).concat(missed.map(m=>({...m,created_at:new Date().toISOString()}))).slice(-100);localStorage.setItem(STORE,JSON.stringify(d));
+ if(state.quizLesson){
+  const old=state.progress[state.quizLesson.id]||{};const p={user_id:state.user?.id,lesson_id:state.quizLesson.id,status:passed?"completed":"started",best_score:Math.max(Number(old.best_score)||0,score),attempts:(Number(old.attempts)||0)+1,completed_at:passed?new Date().toISOString():old.completed_at||null,updated_at:new Date().toISOString()};
+  state.progress[state.quizLesson.id]=p;
+  if(state.user&&state.client){const r=await state.client.from("lesson_progress").upsert(p,{onConflict:"user_id,lesson_id"});if(r.error)console.warn("Lesson progress sync:",r.error)}
+ }
+ saveLocal();renderLearningStats();renderQuizHome();renderRevision();showArea("quizResult");
+ const result=$("quizResult");result.replaceChildren();result.append(node("div","quiz-result-icon",passed?"✦":"↻"),node("p","eyebrow",passed?"LESSON PASSED":"KEEP PRACTISING"),node("h2","",score+"%"),node("p","",correct+" out of "+total+" correct answers."));
+ result.append(node("p","muted",passed?(state.quizLesson?"Excellent work. You have unlocked the next lesson.":"Great practice. Keep building your skills."):"You need 70% to pass this lesson. Review the explanations and try again."));
+ const actions=node("div","quiz-result-actions");const again=node("button","secondary","Try another quiz");again.addEventListener("click",()=>startQuiz(null,"mixed"));const back=node("button","primary","Back to learning");back.addEventListener("click",()=>{if(state.quizLesson){renderCourse()}else showArea("quizHome")});actions.append(again,back);result.append(actions);
+}
+function renderRevision(){
+ const el=$("revisionArea");if(!el)return;el.replaceChildren();const d=local(),mistakes=d.mistakes||[];
+ const card=node("div","revision-summary");card.append(node("p","eyebrow","SMART REVIEW"),node("h2","",mistakes.length+" items to revisit"),node("p","muted",mistakes.length?"Your missed answers are collected here so you can practise them again.":"No missed answers yet. Complete a quiz and Lenlang will build your personal review list."));
+ if(mistakes.length){const list=node("div","revision-list");mistakes.slice(-8).reverse().forEach(m=>{const row=node("div","revision-row");row.append(node("strong","",m.question),node("small","",m.explanation||"Review this question."));list.append(row)});card.append(list)}
+ el.append(card);
+}
+function startRevision(){
+ const d=local(),mistakes=d.mistakes||[];if(!mistakes.length){showToast("Complete a quiz first to build your review list.");return}
+ const qs=mistakes.slice(-10).map(m=>({type:"text",prompt:m.question,accepted:[],explanation:m.explanation||"Review the related lesson."}));
+ showToast("Your review list is ready. Start a mixed quiz to strengthen these topics.");
+ startQuiz(null,"mixed");
+}
+function renderLearningStats(){
+ const total=state.lessons.length,done=Object.values(state.progress).filter(p=>p.status==="completed").length;
+ if($("learnCompleted"))$("learnCompleted").textContent=done;
+ if($("learnTotal"))$("learnTotal").textContent=total;
+ if($("learnQuizCount"))$("learnQuizCount").textContent=state.attempts.length;
+}
+document.addEventListener("DOMContentLoaded",init);
+})();
