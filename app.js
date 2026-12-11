@@ -66,7 +66,7 @@ function onRealtimeEvent(event){
 function sessionSettings(){
  const profile=window.lenlangProfile||{};
  let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}
- const target=profile.target_language||setup.target_language||localStorage.getItem("lenlang_learning_language")||"fr";
+ const target=profile.target_language||setup.target_language||localStorage.getItem("lenlang_learning_language")||"en";
  const support=profile.explanation_language||setup.explanation_language||"en";
  const level=profile.proficiency||setup.proficiency||$("level")?.value||"Beginner";
  const percentages={complete_beginner:10,beginner:25,elementary:40,intermediate:60,upper_intermediate:75,advanced:90};
