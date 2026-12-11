@@ -75,13 +75,20 @@ function renderCourse(){
  });
 }
 function speak(text,lang){if(!("speechSynthesis" in window)){showToast("Audio playback is not supported by this browser.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang==="fr"?"fr-FR":lang==="es"?"es-ES":"en-US";u.rate=.82;speechSynthesis.speak(u)}
+function saveVocabulary(v){
+ const data=window.lenlangLocalData?.();if(!data||!window.lenlangReplaceData){showToast("Open your vocabulary bank to save this expression.");return}
+ const language=langNames[targetCode()]||targetCode();
+ if((data.words||[]).some(w=>w.word===v.term&&w.language===language)){showToast("That expression is already in your word bank.");return}
+ data.words=data.words||[];data.words.unshift({id:crypto.randomUUID(),word:v.term,meaning:v.meaning||"Meaning to review",language,example_sentence:v.example||null,pronunciation:v.pronunciation||null,review_status:"new",learned_at:new Date().toISOString()});
+ window.lenlangReplaceData(data);window.dispatchEvent(new CustomEvent("lenlang:data-changed",{detail:data}));showToast("Saved to your vocabulary bank.");
+}
 function openLesson(lesson){
  state.currentLesson=lesson;const c=lesson.content||{},wrap=$("lessonArea");wrap.replaceChildren();showArea("lessonArea");
  const head=node("div","lesson-top");const back=node("button","text-button","← Back to course");back.addEventListener("click",()=>{state.currentLesson=null;renderCourse()});head.append(back,node("span","eyebrow",(langNames[targetCode()]||"Language")+" · "+lesson.estimated_minutes+" MIN"));wrap.append(head);
  wrap.append(node("h2","lesson-title",lesson.title),node("p","lesson-intro",c.intro||""));
  const objectives=node("div","lesson-objectives");objectives.append(node("strong","","By the end, you can:"));(c.objectives||[]).forEach(x=>objectives.append(node("span","objective-chip","✓ "+x)));wrap.append(objectives);
  if(c.explanation){const panel=node("section","lesson-explain");panel.append(node("p","eyebrow","QUICK EXPLANATION"),node("p","",c.explanation));wrap.append(panel)}
- if((c.vocabulary||[]).length){const sec=node("section","lesson-block");sec.append(node("h3","","Words to know"),node("p","muted","Listen, read the meaning, then try saying each expression."));const grid=node("div","vocab-learning-grid");c.vocabulary.forEach(v=>{const card=node("article","vocab-learning-card");const top=node("div","vocab-term");top.append(node("strong","",v.term));const play=node("button","audio-button","▶ Listen");play.type="button";play.addEventListener("click",()=>speak(v.term,targetCode()));top.append(play);card.append(top,node("p","",v.meaning));if(v.pronunciation)card.append(node("small","", "Pronunciation guide: "+v.pronunciation));if(v.example)card.append(node("p","vocab-example",v.example));grid.append(card)});sec.append(grid);wrap.append(sec)}
+ if((c.vocabulary||[]).length){const sec=node("section","lesson-block");sec.append(node("h3","","Words to know"),node("p","muted","Listen, read the meaning, then try saying each expression."));const grid=node("div","vocab-learning-grid");c.vocabulary.forEach(v=>{const card=node("article","vocab-learning-card");const top=node("div","vocab-term");top.append(node("strong","",v.term));const play=node("button","audio-button","▶ Listen");play.type="button";play.addEventListener("click",()=>speak(v.term,targetCode()));top.append(play);card.append(top,node("p","",v.meaning));if(v.pronunciation)card.append(node("small","", "Pronunciation guide: "+v.pronunciation));if(v.example)card.append(node("p","vocab-example",v.example));const save=node("button","secondary vocab-save","＋ Save to word bank");save.type="button";save.addEventListener("click",()=>saveVocabulary(v));card.append(save);grid.append(card)});sec.append(grid);wrap.append(sec)}
  if((c.examples||[]).length){const sec=node("section","lesson-block");sec.append(node("h3","","See it in context"));c.examples.forEach(x=>{const row=node("div","example-row");row.append(node("strong","",x.target),node("span","",x.translation));const b=node("button","audio-button","▶");b.addEventListener("click",()=>speak(x.target,targetCode()));row.append(b);sec.append(row)});wrap.append(sec)}
  if(c.reading){const sec=node("section","reading-card");sec.append(node("p","eyebrow","READ & UNDERSTAND"),node("h3","",c.reading.title),node("p","reading-text",c.reading.text));(c.reading.questions||[]).forEach(q=>sec.append(node("p","reading-question","Check: "+q.prompt)));wrap.append(sec)}
  const quiz=node("div","lesson-cta");quiz.append(node("div","","Ready to check what you learned?"),node("p","muted","Pass with at least 70% to mark this lesson complete and unlock the next one."));const b=node("button","primary","Take lesson quiz →");b.addEventListener("click",()=>startQuiz(lesson,"mixed"));quiz.append(b);wrap.append(quiz);
@@ -138,7 +145,7 @@ function renderQuestion(){
   else correct=Number(val)===Number(q.answer);
   state.answers.push({question:q.prompt,answer:val,correct,lesson_id:q.lesson_id,explanation:q.explanation||"",question_data:q});
   feedback.hidden=false;feedback.className="quiz-feedback "+(correct?"is-correct":"is-wrong");feedback.append(node("strong","",correct?"Correct!":"Not quite — keep learning."),node("p","",q.explanation||"Review the lesson and try again."));
-  options.querySelectorAll("button").forEach((b,i)=>{b.disabled=true;if((q.type==="choice"||q.type==="listening")&&i===Number(q.answer))b.classList.add("answer-correct")});
+  options.querySelectorAll("button").forEach(b=>b.disabled=true);options.querySelectorAll(".quiz-option").forEach((b,i)=>{if((q.type==="choice"||q.type==="listening")&&i===Number(q.answer))b.classList.add("answer-correct")});
   check.hidden=true;const next=node("button","primary quiz-check",state.quizIndex===state.quiz.length-1?"See my result":"Next question →");next.addEventListener("click",()=>{state.quizIndex++;if(state.quizIndex>=state.quiz.length)finishQuiz();else renderQuestion()});wrap.append(next);
  });
  wrap.append(check);
