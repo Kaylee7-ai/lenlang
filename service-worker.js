@@ -1,4 +1,4 @@
-const CACHE_NAME = "lenlang-shell-v1";
+const CACHE_NAME = "lenlang-shell-v2-realtime";
 const APP_SHELL = [
   "./",
   "./index.html",
