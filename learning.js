@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const STORE="lenlang_learning_v1";
-const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||"fr",courses:[],units:[],lessons:[],progress:{},attempts:[],features:{scenarios:[],words:[],stories:[],culture:[],challenges:[],placement:[],reviews:[],cloudMistakes:[],certificates:[]},currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
+const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||"fr",courses:[],units:[],lessons:[],progress:{},attempts:[],features:{scenarios:[],words:[],stories:[],culture:[],challenges:[],placement:[],reviews:[],cloudMistakes:[],certificates:[],challengeCompletions:[]},currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
 const langNames={fr:"French",es:"Spanish",en:"English",de:"German",it:"Italian",pt:"Portuguese",ja:"Japanese",ko:"Korean",zh:"Mandarin Chinese",ar:"Arabic",hi:"Hindi",sw:"Swahili",tw:"Twi",gaa:"Ga",ee:"Ewe",ha:"Hausa",yo:"Yoruba"};
 function local(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch(e){return {progress:{},attempts:[],mistakes:[]}}}
 function saveLocal(){const d=local();d.progress=state.progress;d.attempts=state.attempts.slice(-100);localStorage.setItem(STORE,JSON.stringify(d))}
@@ -45,15 +45,16 @@ async function loadLearning(){
    ]);
    state.features.scenarios=sc.data||[];state.features.words=wod.data||[];state.features.stories=stories.data||[];state.features.culture=culture.data||[];state.features.challenges=challenges.data||[];state.features.placement=placement.data||[];
    if(state.user){
-    const [p,a,reviews,mistakes,certificates]=await Promise.all([
+    const [p,a,reviews,mistakes,certificates,challengeCompletions]=await Promise.all([
      state.client.from("lesson_progress").select("*").eq("user_id",state.user.id),
      state.client.from("quiz_attempts").select("*").eq("user_id",state.user.id).order("created_at",{ascending:false}).limit(60),
      state.client.from("learning_vocabulary_reviews").select("*").eq("user_id",state.user.id).order("due_at"),
      state.client.from("learning_mistakes").select("*").eq("user_id",state.user.id).eq("resolved",false).order("due_at"),
-     state.client.from("learning_certificates").select("*").eq("user_id",state.user.id)
+     state.client.from("learning_certificates").select("*").eq("user_id",state.user.id),
+     state.client.from("learning_challenge_completions").select("*").eq("user_id",state.user.id)
     ]);
     if(p.error)throw p.error;if(a.error)throw a.error;
-    state.features.reviews=reviews.data||[];state.features.cloudMistakes=mistakes.data||[];state.features.certificates=certificates.data||[];
+    state.features.reviews=reviews.data||[];state.features.cloudMistakes=mistakes.data||[];state.features.certificates=certificates.data||[];state.features.challengeCompletions=challengeCompletions.data||[];
     state.progress={};(p.data||[]).forEach(x=>state.progress[x.lesson_id]=x);
     state.attempts=a.data||[];
    }else{
@@ -201,6 +202,15 @@ function startRevision(){
  state.quiz=qs;state.quizIndex=0;state.answers=[];state.quizSource="revision";state.quizLesson=null;state.quizType="revision";renderQuestion();showArea("quizPlay");
 }
 
+async function completeDailyChallenge(challenge,code,date){
+ localStorage.setItem("lenlang_challenge_"+code+"_"+date,"done");
+ if(state.user&&state.client){
+  const r=await state.client.from("learning_challenge_completions").upsert({user_id:state.user.id,challenge_id:challenge.id},{onConflict:"user_id,challenge_id"});
+  if(r.error){showToast("Saved on this device; account sync needs attention.");console.warn(r.error)}
+  else state.features.challengeCompletions.push({challenge_id:challenge.id});
+ }
+ renderFeatureHub();showToast("Daily challenge completed. Great consistency!");
+}
 function featureCard(title,eyebrow,body,action,label){const card=node("article","feature-card");card.append(node("p","eyebrow",eyebrow),node("h3","",title),node("p","",body));if(action){const b=node("button","secondary",label||"Explore");b.type="button";b.addEventListener("click",action);card.append(b)}return card}
 function renderFeatureHub(){
  const el=$("featureHub");if(!el)return;el.replaceChildren();const code=targetCode(),name=langNames[code]||code,f=state.features||{};
@@ -210,8 +220,8 @@ function renderFeatureHub(){
  const word=(f.words||[])[0];if(word)grid.append(featureCard("Word of the day","TODAY'S WORD · "+word.term,word.pronunciation+" · "+word.meaning,()=>showWord(word),"Learn today's word →"));
  (f.stories||[]).forEach(s=>grid.append(featureCard(s.title,"STORY · "+s.cefr_level,s.story_text.slice(0,110)+"…",()=>showStory(s),"Read story →")));
  (f.culture||[]).forEach(c=>grid.append(featureCard(c.title,"CULTURE · "+c.region,c.content?.explanation||"Explore language and culture.",()=>showCulture(c),"Explore culture →")));
- const challenge=(f.challenges||[])[0],date=new Date().toISOString().slice(0,10),done=localStorage.getItem("lenlang_challenge_"+code+"_"+date)==="done";
- if(challenge)grid.append(featureCard(challenge.title,"DAILY CHALLENGE · "+challenge.reward_points+" POINTS",challenge.instructions,()=>{localStorage.setItem("lenlang_challenge_"+code+"_"+date,"done");renderFeatureHub();showToast("Challenge completed. Great consistency!")},done?"Completed ✓":"I completed it →"));
+ const challenge=(f.challenges||[])[0],date=new Date().toISOString().slice(0,10),done=localStorage.getItem("lenlang_challenge_"+code+"_"+date)==="done"||(f.challengeCompletions||[]).some(x=>x.challenge_id===challenge?.id);
+ if(challenge)grid.append(featureCard(challenge.title,"DAILY CHALLENGE · "+challenge.reward_points+" POINTS",challenge.instructions,()=>completeDailyChallenge(challenge,code,date),done?"Completed ✓":"I completed it →"));
  const due=(f.reviews||[]).filter(r=>new Date(r.due_at)<=new Date()).length;
  grid.append(featureCard("Spaced repetition","SMART VOCABULARY",due+" words are due for review. Words return at increasing intervals as you remember them.",startVocabularyReview,"Review due words →"));
  grid.append(featureCard("Placement assessment","FIND YOUR STARTING LEVEL",(f.placement||[]).length+" short questions estimate your starting point. This is not an official exam.",startPlacement,"Take placement check →"));
