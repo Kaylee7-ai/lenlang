@@ -179,6 +179,9 @@ function renderLearningStats(){
  if($("learnCompleted"))$("learnCompleted").textContent=done;
  if($("learnTotal"))$("learnTotal").textContent=total;
  if($("learnQuizCount"))$("learnQuizCount").textContent=state.attempts.length;
+ if($("progressLessonsCompleted"))$("progressLessonsCompleted").textContent=done;
+ if($("progressLessonsTotal"))$("progressLessonsTotal").textContent=total;
+ if($("progressQuizCount"))$("progressQuizCount").textContent=state.attempts.length;
 }
 document.addEventListener("DOMContentLoaded",init);
 })();
