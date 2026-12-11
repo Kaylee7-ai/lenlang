@@ -65,8 +65,19 @@ function onRealtimeEvent(event){
 }
 function sessionSettings(){
  const profile=window.lenlangProfile||{};
- return {target_language:lang,level:$("level")?.value||profile.proficiency||"Beginner",topic:$("topic")?.value||"Open conversation",correction_mode:$("correction")?.value||profile.correction_mode||"gentle",explanation_language:profile.explanation_language||"en",target_language_percent:profile.target_language_percent??25,personality:profile.personality||"friendly",explanation_level:profile.explanation_level||"simple",voice_speed:$("voiceSpeed")?.value||profile.voice_speed||"normal"};
+ let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}
+ const target=profile.target_language||setup.target_language||localStorage.getItem("lenlang_learning_language")||"fr";
+ const support=profile.explanation_language||setup.explanation_language||"en";
+ const level=profile.proficiency||setup.proficiency||$("level")?.value||"Beginner";
+ const percentages={complete_beginner:10,beginner:25,elementary:40,intermediate:60,upper_intermediate:75,advanced:90};
+ const percent=Number(profile.target_language_percent??(percentages[level]??10));
+ return {target_language:target,level,topic:$("topic")?.value||"Open conversation",correction_mode:profile.correction_mode||"gentle",explanation_language:support,target_language_percent:percent,personality:profile.personality||"friendly",explanation_level:profile.explanation_level||"simple",voice_speed:$("voiceSpeed")?.value||profile.voice_speed||"normal"};
 }
+window.addEventListener("lenlang:first-setup-complete",e=>{
+ const setup=e.detail||{};const locales={fr:"fr-FR",es:"es-ES",en:"en-US",de:"de-DE",it:"it-IT",pt:"pt-PT",ja:"ja-JP",ko:"ko-KR",zh:"zh-CN",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"};
+ if(locales[setup.target_language])lang=locales[setup.target_language];
+ if($("language")&&locales[setup.target_language])$("language").value=locales[setup.target_language];
+});
 async function connectRealtime(){
  const client=window.lenlangClient,cfg=window.LENLANG_CONFIG||{};
  if(!client||!cfg.supabaseUrl||!cfg.supabasePublishableKey)throw new Error("Please sign in before starting a live lesson.");
