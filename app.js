@@ -33,15 +33,16 @@ function recent(){let el=$("recent");if(!data.history.length){el.textContent="�
 function history(){let el=$("history");if(!el)return;el.innerHTML="";if(!data.history.length){el.innerHTML='<div class="empty">No sessions yet. Your completed practice will appear here.</div>';return}data.history.forEach(h=>{let r=document.createElement("div");r.className="history-row";let a=document.createElement("b");a.textContent=h.language+" · "+h.topic;let b=document.createElement("span");b.textContent=h.minutes+" min · "+new Date(h.date).toLocaleDateString();r.append(a,b);el.append(r)})}
 function message(who,text,note){let box=document.createElement("div");box.className="bubble "+who;let b=document.createElement("b");b.textContent=who==="user"?"YOU":"LENLANG TUTOR";let p=document.createElement("p");p.textContent=text;box.append(b,p);if(note){let s=document.createElement("small");s.textContent=note;box.append(s)}$("feed").append(box);$("feed").scrollTop=$("feed").scrollHeight}
 function state(s){
- $("orb").classList.remove("listening","speaking","processing","error","paused");
- if(["listening","speaking","processing","error","paused"].includes(s))$("orb").classList.add(s);
+ $("orb").classList.remove("listening","speaking","processing","error","paused","user_speaking");
+ if(["listening","speaking","processing","error","paused","user_speaking"].includes(s))$("orb").classList.add(s);
  const labels={idle:"Ready when you are",connecting:"Connecting…",listening:"Listening…",user_speaking:"You're speaking…",processing:"Thinking of a helpful reply…",speaking:"AI companion is speaking…",interrupted:"Interrupted — your turn",paused:"Session paused",error:"Connection needs attention",ended:"Session ended",ready:"Ready when you are"};
  $("voiceState").textContent=labels[s]||labels.ready;
  const status=$("connectionStatus");if(status)status.textContent=({connecting:"Connecting",processing:"Working",listening:"Microphone active",speaking:"Tutor speaking",error:"Reconnecting needed",paused:"Paused",ended:"Session ended",ready:"Not connected"})[s]||"Connected";
 }
 
-let realtimePeer=null,realtimeChannel=null,micStream=null,remoteAudio=null,realtimeConnected=false,assistantDraft="";
+let realtimePeer=null,realtimeChannel=null,micStream=null,remoteAudio=null,realtimeConnected=false,assistantDraft="",learnerSpeaking=false;
 function stopRealtime(){
+ learnerSpeaking=false;
  try{realtimeChannel?.close()}catch(e){} realtimeChannel=null;
  try{realtimePeer?.close()}catch(e){} realtimePeer=null;
  try{micStream?.getTracks().forEach(track=>track.stop())}catch(e){} micStream=null;
@@ -52,14 +53,14 @@ function sendRealtimeEvent(event){if(realtimeChannel?.readyState==="open")realti
 function addTranscript(who,text){const clean=String(text||"").trim();if(clean)message(who,clean)}
 function onRealtimeEvent(event){
  if(!event||typeof event!=="object")return;
- if(event.type==="input_audio_buffer.speech_started"){state("user_speaking");$("voiceHint").textContent="I’m listening. You can interrupt me whenever you like.";$("interim").textContent="You're speaking…";assistantDraft="";return}
- if(event.type==="input_audio_buffer.speech_stopped"){state("processing");$("voiceHint").textContent="Following what you said…";$("interim").textContent="";return}
+ if(event.type==="input_audio_buffer.speech_started"){learnerSpeaking=true;state("user_speaking");$("voiceHint").textContent="I’m listening. You can interrupt me whenever you like.";$("interim").textContent="You're speaking…";assistantDraft="";return}
+ if(event.type==="input_audio_buffer.speech_stopped"){learnerSpeaking=false;state("processing");$("voiceHint").textContent="Following what you said…";$("interim").textContent="";return}
  if(event.type==="conversation.item.input_audio_transcription.completed"){const transcript=event.transcript||event.item?.content?.map(x=>x.transcript||"").join(" ")||"";if(transcript.trim())addTranscript("user",transcript);return}
  if(event.type==="response.output_audio_transcript.delta"||event.type==="response.audio_transcript.delta"){assistantDraft+=event.delta||"";$("interim").textContent=assistantDraft;state("speaking");return}
  if(event.type==="response.output_audio_transcript.done"||event.type==="response.audio_transcript.done"){const transcript=event.transcript||assistantDraft;if(transcript.trim())addTranscript("assistant",transcript);assistantDraft="";$("interim").textContent="";return}
  if(event.type==="response.created"){state("processing");return}
  if(event.type==="response.audio.delta"||event.type==="response.output_audio.delta"){state("speaking");return}
- if(event.type==="response.done"){if(active&&!paused){state("listening");$("voiceHint").textContent="Go on — I'm listening."}return}
+ if(event.type==="response.done"){if(active&&!paused&&!learnerSpeaking){state("listening");$("voiceHint").textContent="Go on — I'm listening."}return}
  if(event.type==="error"){const detail=event.error?.message||"The live tutor connection reported an error.";$("voiceHint").textContent=detail;state("error");notify(detail)}
 }
 function sessionSettings(){
