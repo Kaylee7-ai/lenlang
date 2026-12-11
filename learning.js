@@ -89,41 +89,56 @@ function openLesson(lesson){
 }
 function renderQuizHome(){
  const el=$("quizHome");if(!el)return;el.replaceChildren();showArea("quizHome");
- const types=[["mixed","Mixed practice","A balanced mix of question styles."],["choice","Quick choice","Check understanding with multiple choice."],["translation","Translation","Recall and type the right expression."],["reading","Reading comprehension","Read a short passage and answer questions."]];
- const grid=node("div","quiz-type-grid");types.forEach(t=>{const card=node("button","quiz-type-card");card.type="button";card.append(node("span","quiz-type-icon",t[0]==="mixed"?"✦":t[0]==="choice"?"☷":t[0]==="translation"?"文":"▤"),node("strong","",t[1]),node("small","",t[2]));card.addEventListener("click",()=>startQuiz(null,t[0]));grid.append(card)});el.append(grid);
+ const types=[["mixed","Mixed practice","A balanced mix of question styles."],["choice","Quick choice","Check understanding with multiple choice."],["translation","Translation","Recall and type the right expression."],["listening","Listening","Listen carefully and identify the phrase."],["order","Sentence builder","Put words in the correct order."],["reading","Reading comprehension","Read a passage and answer questions."]];
+ const grid=node("div","quiz-type-grid");types.forEach(t=>{const card=node("button","quiz-type-card");card.type="button";card.append(node("span","quiz-type-icon",t[0]==="mixed"?"✦":t[0]==="choice"?"☷":t[0]==="translation"?"文":t[0]==="listening"?"♫":t[0]==="order"?"↔":"▤"),node("strong","",t[1]),node("small","",t[2]));card.addEventListener("click",()=>startQuiz(null,t[0]));grid.append(card)});el.append(grid);
  const recent=node("section","recent-quiz");recent.append(node("h3","","Your recent quiz results"));if(!state.attempts.length)recent.append(node("p","muted","Your quiz history will appear here after your first attempt."));else state.attempts.slice(0,5).forEach(a=>recent.append(node("div","recent-quiz-row",(a.quiz_type||"Quiz")+" · "+a.score+"% · "+new Date(a.created_at||Date.now()).toLocaleDateString())));el.append(recent);
+ const review=node("button","text-button","Open your revision centre →");review.addEventListener("click",()=>{const b=document.querySelector('[data-page="revision"]');b?.click()});el.append(review);
 }
 function allQuestions(){
- const pool=[];state.lessons.filter(l=>{const u=state.units.find(x=>x.id===l.unit_id);const c=state.courses.find(x=>x.id===u?.course_id);return c?.language_code===targetCode()}).forEach(l=>{(l.content?.questions||[]).forEach(q=>pool.push({...q,lesson_id:l.id,lesson_title:l.title}));(l.content?.reading?.questions||[]).forEach(q=>pool.push({...q,type:"reading",lesson_id:l.id,lesson_title:l.title}))});return pool;
+ const pool=[];state.lessons.filter(l=>{const u=state.units.find(x=>x.id===l.unit_id);const c=state.courses.find(x=>x.id===u?.course_id);return c?.language_code===targetCode()}).forEach(l=>{(l.content?.questions||[]).forEach(q=>pool.push({...q,lesson_id:l.id,lesson_title:l.title}));(l.content?.reading?.questions||[]).forEach(q=>pool.push({...q,type:"reading",passage:l.content.reading.text,reading_title:l.content.reading.title,lesson_id:l.id,lesson_title:l.title}))});return pool;
 }
 function startQuiz(lesson,type){
- let pool=lesson?((lesson.content?.questions||[]).concat((lesson.content?.reading?.questions||[]).map(q=>({...q,type:"reading"})))).map(q=>({...q,lesson_id:lesson.id,lesson_title:lesson.title})):allQuestions();
+ let pool=lesson?((lesson.content?.questions||[]).concat((lesson.content?.reading?.questions||[]).map(q=>({...q,type:"reading",passage:lesson.content.reading.text,reading_title:lesson.content.reading.title})))).map(q=>({...q,lesson_id:lesson.id,lesson_title:lesson.title})):allQuestions();
  if(type==="choice")pool=pool.filter(q=>q.type==="choice");
  if(type==="translation")pool=pool.filter(q=>q.type==="text");
  if(type==="reading")pool=pool.filter(q=>q.type==="reading");
- if(type==="mixed")pool=pool.filter(q=>q.type==="choice"||q.type==="text"||q.type==="reading");
- if(!pool.length){showToast("There are no questions in this category yet.");return}
+ if(type==="listening")pool=pool.filter(q=>q.type==="listening");
+ if(type==="order")pool=pool.filter(q=>q.type==="order");
+ if(type==="mixed")pool=pool.filter(q=>["choice","text","reading","listening","order"].includes(q.type));
+ if(!pool.length){showToast("More questions in this format are being added to this course.");return}
  pool=pool.sort(()=>Math.random()-.5).slice(0,lesson?pool.length:Math.min(5,pool.length));
  state.quiz=pool;state.quizIndex=0;state.answers=[];state.quizType=type;state.quizSource=lesson?"lesson":"centre";state.quizLesson=lesson||null;renderQuestion();showArea("quizPlay");
 }
 function renderQuestion(){
  const wrap=$("quizPlay");wrap.replaceChildren();const q=state.quiz[state.quizIndex];if(!q)return;
- const top=node("div","quiz-progress-head");top.append(node("span","eyebrow","QUESTION "+(state.quizIndex+1)+" OF "+state.quiz.length));const pct=node("span","",Math.round(state.quizIndex/state.quiz.length*100)+"%");top.append(pct);const bar=node("div","learn-track");const fill=node("i");fill.style.width=(state.quizIndex/state.quiz.length*100)+"%";bar.append(fill);wrap.append(top,bar,node("h2","quiz-question",q.prompt));
- let selectedValue=null;
+ const top=node("div","quiz-progress-head");top.append(node("span","eyebrow","QUESTION "+(state.quizIndex+1)+" OF "+state.quiz.length));top.append(node("span","",Math.round(state.quizIndex/state.quiz.length*100)+"%"));const bar=node("div","learn-track");const fill=node("i");fill.style.width=(state.quizIndex/state.quiz.length*100)+"%";bar.append(fill);wrap.append(top,bar);
+ if(q.passage){const passage=node("section","reading-card");passage.append(node("p","eyebrow",q.reading_title||"READING"),node("p","reading-text",q.passage));wrap.append(passage)}
+ wrap.append(node("h2","quiz-question",q.prompt));
+ let selectedValue=null;let getSelected=()=>selectedValue;
  const options=node("div","quiz-options");
  if(q.type==="text"){
-  const input=node("input","quiz-answer");input.type="text";input.placeholder="Type your answer…";input.autocomplete="off";options.append(input);const getSelected=()=>input.value.trim();
+  const input=node("input","quiz-answer");input.type="text";input.placeholder="Type your answer…";input.autocomplete="off";options.append(input);getSelected=()=>input.value.trim();
+ }else if(q.type==="order"){
+  const assembled=node("div","sentence-assembled","Tap the words in the correct order…");options.append(assembled);
+  const tokens=(q.tokens||[]).slice().sort(()=>Math.random()-.5);
+  tokens.forEach(token=>{const b=node("button","quiz-option",token);b.type="button";b.addEventListener("click",()=>{if(b.disabled)return;selectedValue=(selectedValue?selectedValue+" ":"")+token;b.disabled=true;b.classList.add("selected");assembled.textContent=selectedValue});options.append(b)});
+  getSelected=()=>selectedValue;
  }else{
-  (q.options||[]).forEach((opt,i)=>{const b=node("button","quiz-option",opt);b.type="button";b.addEventListener("click",()=>{selectedValue=i;options.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")});options.append(b)});const getSelected=()=>selectedValue;
+  if(q.type==="listening"){const play=node("button","audio-button listening-play","▶ Play audio");play.addEventListener("click",()=>speak(q.audioText||"",targetCode()));options.append(play)}
+  (q.options||[]).forEach((opt,i)=>{const b=node("button","quiz-option",opt);b.type="button";b.addEventListener("click",()=>{selectedValue=i;options.querySelectorAll(".quiz-option").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")});options.append(b)});
+  getSelected=()=>selectedValue;
  }
  wrap.append(options);const feedback=node("div","quiz-feedback");feedback.hidden=true;wrap.append(feedback);
  const check=node("button","primary quiz-check","Check answer");check.addEventListener("click",()=>{
   const val=getSelected();
   if(val===null||val===undefined||val===""){showToast("Choose or type an answer first.");return}
-  const correct=q.type==="text"?(q.accepted||[]).some(x=>x.toLowerCase().trim()===String(val).toLowerCase().trim()):Number(val)===Number(q.answer);
+  let correct=false;
+  if(q.type==="text")correct=(q.accepted||[]).some(x=>x.toLowerCase().trim()===String(val).toLowerCase().trim());
+  else if(q.type==="order")correct=String(val).toLowerCase().replace(/[!?,.]/g,"").replace(/\s+/g," ").trim()===String(q.answer).toLowerCase().replace(/[!?,.]/g,"").replace(/\s+/g," ").trim();
+  else correct=Number(val)===Number(q.answer);
   state.answers.push({question:q.prompt,answer:val,correct,lesson_id:q.lesson_id,explanation:q.explanation||"",question_data:q});
   feedback.hidden=false;feedback.className="quiz-feedback "+(correct?"is-correct":"is-wrong");feedback.append(node("strong","",correct?"Correct!":"Not quite — keep learning."),node("p","",q.explanation||"Review the lesson and try again."));
-  options.querySelectorAll("button").forEach((b,i)=>{b.disabled=true;if(q.type!=="text"&&i===Number(q.answer))b.classList.add("answer-correct")});
+  options.querySelectorAll("button").forEach((b,i)=>{b.disabled=true;if((q.type==="choice"||q.type==="listening")&&i===Number(q.answer))b.classList.add("answer-correct")});
   check.hidden=true;const next=node("button","primary quiz-check",state.quizIndex===state.quiz.length-1?"See my result":"Next question →");next.addEventListener("click",()=>{state.quizIndex++;if(state.quizIndex>=state.quiz.length)finishQuiz();else renderQuestion()});wrap.append(next);
  });
  wrap.append(check);
