@@ -154,3 +154,5 @@ button{touch-action:manipulation}
 .learning-progress-stats strong{display:block;font-size:22px;color:#fff}
 .learning-progress-stats span{font-size:10px;color:var(--muted)}
 @media(max-width:480px){.learning-progress-stats{gap:7px}.learning-progress-stats article{padding:10px}.learning-progress-stats strong{font-size:18px}}
+
+.vocab-save{margin-top:7px;font-size:9px;padding:7px 9px}
