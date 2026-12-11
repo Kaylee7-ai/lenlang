@@ -68,7 +68,8 @@ function sessionSettings(){
  let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}
  const target=profile.target_language||setup.target_language||localStorage.getItem("lenlang_learning_language")||"en";
  const support=profile.explanation_language||setup.explanation_language||$("explanationLanguage")?.value||"en";
- const level=profile.proficiency||setup.proficiency||$("level")?.value||"Beginner";
+ let mastery={};try{mastery=JSON.parse(localStorage.getItem("lenlang_pair_mastery_"+target+"_"+support)||"{}")}catch(e){}
+ const level=mastery.level||profile.proficiency||setup.proficiency||$("level")?.value||"Beginner";
  const percentages={complete_beginner:10,beginner:25,elementary:40,intermediate:60,upper_intermediate:75,advanced:90};
  const percent=Number(profile.target_language_percent??(percentages[level]??10));
  return {target_language:target,level,learning_goal:profile.learning_goal||setup.learning_goal||"everyday_conversation",topic:$("topic")?.value||"Open conversation",correction_mode:$("correction")?.value||profile.correction_mode||"gentle",explanation_language:support,target_language_percent:percent,personality:profile.personality||"friendly",explanation_level:profile.explanation_level||"simple",voice_speed:$("voiceSpeed")?.value||profile.voice_speed||"normal"};
@@ -106,7 +107,14 @@ function mountTeachingLanguageControl(){
  if(learn){Array.from(learn.options).forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.textContent;select.append(opt)})}
  if(!Array.from(select.options).some(o=>o.value==="en")){const o=document.createElement("option");o.value="en";o.textContent="English";select.prepend(o)}
  label.append(select);targetLabel.insertAdjacentElement("afterend",label);
- select.addEventListener("change",()=>{let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}setup.explanation_language=select.value;localStorage.setItem("lenlang_first_setup_v1",JSON.stringify(setup));window.lenlangProfile=window.lenlangProfile||{};window.lenlangProfile.explanation_language=select.value;});
+ select.addEventListener("change",()=>{let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}setup.explanation_language=select.value;localStorage.setItem("lenlang_first_setup_v1",JSON.stringify(setup));window.lenlangProfile=window.lenlangProfile||{};window.lenlangProfile.explanation_language=select.value;window.dispatchEvent(new CustomEvent("lenlang:language-pair-changed"));});
+}
+async function persistTutorProgress(durationSeconds){
+ const client=window.lenlangClient;if(!client)return;
+ const {data,error}=await client.auth.getSession();if(error||!data?.session?.user)return;
+ const pair=selectedLanguagePair(),item="voice-"+Date.now();
+ const result=await client.from("language_pair_progress").upsert({user_id:data.session.user.id,target_language:pair.target,support_language:pair.support,item_key:item,item_type:"tutor_session",status:"completed",attempts:1,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString(),score:null});
+ if(result.error)throw result.error;
 }
 async function connectRealtime(){
  const client=window.lenlangClient,cfg=window.LENLANG_CONFIG||{};
@@ -148,7 +156,7 @@ function pause(){
 }
 function finish(store){
  if(!active)return;active=false;paused=false;clearInterval(timer);stopRealtime();
- if(store){let mins=Math.max(1,Math.round(seconds/60));data.minutes+=mins;data.sessions++;data.history.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),minutes:mins,language:names[lang],topic:$("topic").value,duration_seconds:seconds});data.history=data.history.slice(0,40);save();notify("Session saved. Well done!")}
+ if(store){let mins=Math.max(1,Math.round(seconds/60));data.minutes+=mins;data.sessions++;data.history.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),minutes:mins,language:names[lang],topic:$("topic").value,duration_seconds:seconds});data.history=data.history.slice(0,40);save();persistTutorProgress(seconds).then(()=>notify("Session and language-pair progress saved.")).catch(()=>notify("Session saved on this device. Cloud course progress could not sync."))}
  $("startBtn").disabled=false;$("startBtn").textContent="♩  Start live session";$("pauseBtn").disabled=true;$("pauseBtn").textContent="Pause";$("endBtn").disabled=true;$("retryTutor").hidden=true;$("textFallback").hidden=true;state("ended");
  if($("sessionTimer"))$("sessionTimer").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");$("voiceHint").textContent="Session ended. Your microphone is off.";
 }
@@ -160,7 +168,7 @@ $("sendText")?.addEventListener("click",()=>{const value=$("textMessage").value.
 $("textMessage")?.addEventListener("keydown",e=>{if(e.key==="Enter")$("sendText").click()});
 mountTeachingLanguageControl();syncTutorLanguageControls();window.addEventListener("lenlang:first-setup-complete",()=>{syncTutorLanguageControls();});window.addEventListener("lenlang:profile-ready",()=>{syncTutorLanguageControls();});
 $("startBtn").addEventListener("click",start);$("pauseBtn").addEventListener("click",pause);$("endBtn").addEventListener("click",()=>finish(true));
-$("language").addEventListener("change",()=>{if(!active){lang=$("language").value;$("roomTitle").textContent=names[$("language").value]||$("language").selectedOptions[0]?.textContent||"Language";let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}const code=Object.keys({en:"en-US",fr:"fr-FR",es:"es-ES",de:"de-DE",it:"it-IT",pt:"pt-PT",ja:"ja-JP",ko:"ko-KR",zh:"zh-CN",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"}).find(k=>localeForCode(k)===$("language").value);if(code){setup.target_language=code;localStorage.setItem("lenlang_first_setup_v1",JSON.stringify(setup));window.lenlangProfile=window.lenlangProfile||{};window.lenlangProfile.target_language=code;$("learnLanguage")&&($("learnLanguage").value=code)}}});
+$("language").addEventListener("change",()=>{if(!active){lang=$("language").value;$("roomTitle").textContent=names[$("language").value]||$("language").selectedOptions[0]?.textContent||"Language";let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}const code=Object.keys({en:"en-US",fr:"fr-FR",es:"es-ES",de:"de-DE",it:"it-IT",pt:"pt-PT",ja:"ja-JP",ko:"ko-KR",zh:"zh-CN",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"}).find(k=>localeForCode(k)===$("language").value);if(code){setup.target_language=code;localStorage.setItem("lenlang_first_setup_v1",JSON.stringify(setup));window.lenlangProfile=window.lenlangProfile||{};window.lenlangProfile.target_language=code;$("learnLanguage")&&($("learnLanguage").value=code);window.dispatchEvent(new CustomEvent("lenlang:language-pair-changed"))}}});
 
 function renderWords(q=""){
  const el=$("wordGrid"),languageFilter=$("wordLanguageFilter"),statusFilter=$("wordStatusFilter");el.replaceChildren();
