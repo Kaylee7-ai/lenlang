@@ -1,9 +1,8 @@
-const CACHE_NAME = "lenlang-shell-v11-onboarding";
+const CACHE_NAME = "lenlang-shell-v12-language-routing";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
-  "./navigation.js",
   "./app.js",
   "./learning.js",
   "./navigation.js",
