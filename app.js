@@ -70,7 +70,7 @@ function sessionSettings(){
  const support=profile.explanation_language||setup.explanation_language||$("explanationLanguage")?.value||"en";
  let mastery={};try{mastery=JSON.parse(localStorage.getItem("lenlang_pair_mastery_"+target+"_"+support)||"{}")}catch(e){}
  const level=mastery.level||profile.proficiency||setup.proficiency||$("level")?.value||"Beginner";
- const percentages={complete_beginner:10,beginner:25,elementary:40,intermediate:60,upper_intermediate:75,advanced:90};
+ const percentages={complete_beginner:10,beginner:25,elementary:40,intermediate:60,upper_intermediate:75,advanced:90,A1:10,A2:25,B1:40,B2:60,C1:75,C2:90};
  const percent=Number(profile.target_language_percent??(percentages[level]??10));
  return {target_language:target,level,learning_goal:profile.learning_goal||setup.learning_goal||"everyday_conversation",topic:$("topic")?.value||"Open conversation",correction_mode:$("correction")?.value||profile.correction_mode||"gentle",explanation_language:support,target_language_percent:percent,personality:profile.personality||"friendly",explanation_level:profile.explanation_level||"simple",voice_speed:$("voiceSpeed")?.value||profile.voice_speed||"normal"};
 }
