@@ -2,8 +2,8 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const SETUP_KEY="lenlang_first_setup_v1";
-const languages=[["fr","French"],["es","Spanish"],["en","English"],["de","German"],["it","Italian"],["pt","Portuguese"],["zh","Mandarin Chinese"],["ja","Japanese"],["ko","Korean"],["ar","Arabic"],["hi","Hindi"],["sw","Swahili"],["tw","Twi"],["gaa","Ga"],["ee","Ewe"],["ha","Hausa"],["yo","Yoruba"]];
-const supportLanguages=[["en","English"],["tw","Twi"],["gaa","Ga"],["ee","Ewe"],["ha","Hausa"],["yo","Yoruba"],["sw","Swahili"],["fr","French"],["es","Spanish"],["de","German"],["pt","Portuguese"],["ar","Arabic"]];
+const languages=[["en","English"],["fr","French"],["es","Spanish"],["pt","Portuguese"],["de","German"],["it","Italian"],["nl","Dutch"],["sv","Swedish"],["pl","Polish"],["uk","Ukrainian"],["ru","Russian"],["el","Greek"],["tr","Turkish"],["ar","Arabic"],["he","Hebrew"],["fa","Persian"],["hi","Hindi"],["bn","Bengali"],["ur","Urdu"],["pa","Punjabi"],["ta","Tamil"],["te","Telugu"],["mr","Marathi"],["zh","Mandarin Chinese"],["ja","Japanese"],["ko","Korean"],["th","Thai"],["vi","Vietnamese"],["id","Indonesian"],["ms","Malay"],["tl","Filipino"],["sw","Swahili"],["am","Amharic"],["ha","Hausa"],["yo","Yoruba"],["ig","Igbo"],["ff","Fula"],["wo","Wolof"],["zu","Zulu"],["af","Afrikaans"],["so","Somali"],["tw","Twi"],["gaa","Ga"],["ee","Ewe"],["ne","Nepali"],["km","Khmer"],["my","Burmese"]];
+const supportLanguages=languages;
 const goals=[["everyday_conversation","Everyday conversations"],["travel","Travel"],["relocation","Moving to another country"],["education","School and exams"],["work","Business and professional communication"],["academic","Academic development"],["social_conversations","Making friends and socialising"]];
 const levels=[["complete_beginner","Complete beginner"],["beginner","Beginner"],["elementary","Elementary"],["intermediate","Intermediate"],["upper_intermediate","Upper intermediate"],["advanced","Advanced"],["placement","Help me find my level"]];
 const durations=[5,10,20,30,45,60];
@@ -47,7 +47,7 @@ document.addEventListener("click",event=>{
 });
 function optionButtons(items,value,field){return '<div class="welcome-options">'+items.map(([v,label])=>'<button type="button" class="welcome-choice'+(value===v?' selected':'')+'" data-value="'+v+'" data-field="'+field+'">'+label+'</button>').join("")+'</div>'}
 function startSetup(){
- let saved={target_language:"fr",explanation_language:"en",learning_goal:"everyday_conversation",proficiency:"complete_beginner",daily_goal_minutes:10,plan:"free"};
+ let saved={target_language:"en",explanation_language:"en",learning_goal:"everyday_conversation",proficiency:"complete_beginner",daily_goal_minutes:10,plan:"free"};
  try{saved={...saved,...JSON.parse(localStorage.getItem(SETUP_KEY)||"{}")}}catch(e){}
  let step=0;
  const splash=document.createElement("div");splash.id="lenlangSplash";splash.innerHTML='<div class="splash-brand"><div class="splash-mark">L</div><strong>Lenlang</strong><p>MAKE ROOM FOR NEW CONVERSATIONS</p><div class="splash-loader"><i></i></div></div>';document.body.append(splash);
@@ -82,7 +82,7 @@ function startSetup(){
   localStorage.setItem(SETUP_KEY,JSON.stringify(saved));
   localStorage.setItem("lenlang_learning_language",saved.target_language);
   const learning=$("learnLanguage");if(learning)learning.value=saved.target_language;
-  const language=$("language");if(language){const locale=({fr:"fr-FR",es:"es-ES",en:"en-US",de:"de-DE",it:"it-IT",pt:"pt-PT",zh:"zh-CN",ja:"ja-JP",ko:"ko-KR",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"})[saved.target_language];if(locale&&[...language.options].some(o=>o.value===locale))language.value=locale}
+  const language=$("language");if(language){const locale=({en:"en-US",fr:"fr-FR",es:"es-ES",de:"de-DE",it:"it-IT",pt:"pt-PT",zh:"zh-CN",ja:"ja-JP",ko:"ko-KR",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"})[saved.target_language]||saved.target_language;if(locale&&[...language.options].some(o=>o.value===locale))language.value=locale}
   if($("level"))$("level").value=({complete_beginner:"Beginner",beginner:"Beginner",elementary:"Elementary",intermediate:"Intermediate",upper_intermediate:"Upper intermediate",advanced:"Advanced",placement:"Beginner"})[saved.proficiency]||"Beginner";
   const goal=$("dailyGoalTarget");if(goal)goal.textContent=saved.daily_goal_minutes;
   welcome.remove();navigate("home");
