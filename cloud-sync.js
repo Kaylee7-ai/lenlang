@@ -27,6 +27,11 @@ function onboarding(){
  '<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="secondary" type="button" id="testTutorVoice">Test the voice</button><small style="color:#a5adc5">Extra loud may be uncomfortable at high device volume. Keep your device volume at a safe level.</small></div>'+
  '<div style="grid-column:1/-1"><button class="primary" type="submit">Save my learning profile ↗</button> <span id="onboardingStatus" role="status"></span></div></form></section>';
  document.body.append(x);
+ const onboardingForm=$("onboardingForm");
+ const balanceLabel=document.createElement("label");balanceLabel.style.gridColumn="1/-1";balanceLabel.innerHTML='Language balance <input name="target_language_percent" type="range" min="10" max="90" step="5" value="25"><small class="balance-help" style="display:block;color:#a5adc5">25% learning language · 75% explanation language</small>';
+ const balanceInput=balanceLabel.querySelector("input"),balanceHelp=balanceLabel.querySelector(".balance-help");
+ balanceInput.addEventListener("input",()=>balanceHelp.textContent=balanceInput.value+"% learning language · "+(100-Number(balanceInput.value))+"% explanation language");
+ onboardingForm.elements.explanation_language.closest("label").after(balanceLabel);
  const voiceSelect=$("onboardingVoice");
  function fillVoices(){if(!voiceSelect)return;const chosen=voiceSelect.value;const voices=window.speechSynthesis?.getVoices?.()||[];voiceSelect.innerHTML='<option value="">Browser default voice</option>'+voices.map(v=>'<option value="'+v.voiceURI.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'">'+v.name.replace(/&/g,"&amp;").replace(/</g,"&lt;")+' ('+v.lang+')</option>').join("");voiceSelect.value=chosen}
  fillVoices();if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=fillVoices;
@@ -37,7 +42,7 @@ function onboarding(){
 
  $("testTutorVoice").addEventListener("click",()=>{if(!window.speechSynthesis){$("onboardingStatus").textContent="Voice preview is not supported in this browser.";return}const utterance=new SpeechSynthesisUtterance("Hello! I'm your AI language companion. Let's practise at a pace that feels comfortable.");const voice=(speechSynthesis.getVoices()||[]).find(v=>v.voiceURI===voiceSelect.value);if(voice)utterance.voice=voice;const volumeLevels={quiet:.45,normal:.7,loud:.9,extra_loud:1};utterance.volume=volumeLevels[vol.value]??.7;const speed=form.elements.voice_speed.value;utterance.rate=speed==="slow"?.72:speed==="natural"?1:.88;speechSynthesis.cancel();speechSynthesis.speak(utterance)});
  $("onboardingForm").addEventListener("submit",async e=>{
-  e.preventDefault();const form=e.currentTarget,p=Object.fromEntries(new FormData(form).entries());p.user_id=user.id;p.daily_goal_minutes=+p.daily_goal_minutes;p.onboarding_completed=true;
+  e.preventDefault();const form=e.currentTarget,p=Object.fromEntries(new FormData(form).entries());p.user_id=user.id;p.daily_goal_minutes=+p.daily_goal_minutes;p.target_language_percent=Number(p.target_language_percent||25);p.onboarding_completed=true;
   $("onboardingStatus").textContent="Saving your profile…";const button=form.querySelector('button[type="submit"]');button.disabled=true;
   try{
    const saved=await client.from("profiles").upsert(p,{onConflict:"user_id"}).select().single();if(saved.error)throw saved.error;profile=saved.data;window.lenlangProfile=profile;
@@ -60,6 +65,7 @@ function onboarding(){
  if($("voiceSpeed"))$("voiceSpeed").value=profile.voice_speed||"normal";
  const volumeLevels={quiet:.45,normal:.7,loud:.9,extra_loud:1};if($("voiceVolumeSlider"))$("voiceVolumeSlider").value=volumeLevels[profile.voice_volume||"normal"];if($("settingsVolumeSlider"))$("settingsVolumeSlider").value=volumeLevels[profile.voice_volume||"normal"];
  if($("correction"))$("correction").value=profile.correction_mode||"gentle";
+ const balance=Number(profile.target_language_percent??25);const settingsBalance=$("settingsForm")?.elements.target_language_percent;if(settingsBalance)settingsBalance.value=balance;const onboardingBalance=$("onboardingForm")?.elements.target_language_percent;if(onboardingBalance){onboardingBalance.value=balance;onboardingBalance.dispatchEvent(new Event("input"))}
  const form=$("settingsForm");
  if(form){for(const [k,v] of Object.entries(profile)){const el=form.elements[k];if(el&&el.type!=="checkbox")el.value=v??"";if(el&&el.type==="checkbox")el.checked=Boolean(v)}}
  const p=document.querySelector("header .privacy");if(p)p.textContent="● Cloud-synced learning";
@@ -76,11 +82,12 @@ async function loadGoals(){
  for(const item of m.data||[]){const row=document.createElement("div");row.className="milestone-row";const label=document.createElement("span");label.textContent=item.title;const date=document.createElement("small");date.textContent=new Date(item.due_date+"T12:00:00").toLocaleDateString();const status=document.createElement("small");status.textContent=item.status==="completed"?"Completed":"Planned";row.append(label,date,status);box.append(row)}
 }
 const settings=$("settingsForm");
+if(settings&&!settings.elements.target_language_percent){const label=document.createElement("label");label.style.gridColumn="1/-1";label.innerHTML='Conversation balance <input name="target_language_percent" type="range" min="10" max="90" step="5" value="25"><small class="balance-help" style="display:block;color:#a5adc5">25% learning language · 75% explanation language</small>';const input=label.querySelector("input"),help=label.querySelector(".balance-help");input.addEventListener("input",()=>help.textContent=input.value+"% learning language · "+(100-Number(input.value))+"% explanation language");const level=settings.querySelector('[name="proficiency"]')?.closest("label");if(level)level.before(label);else settings.prepend(label)}
 $("settingsVolumeSlider")?.addEventListener("input",e=>{const n=Number(e.target.value),levels={quiet:.45,normal:.7,loud:.9,extra_loud:1};settings.elements.voice_volume.value=Object.keys(levels).reduce((a,b)=>Math.abs(levels[b]-n)<Math.abs(levels[a]-n)?b:a,"normal")});
 settings?.addEventListener("submit",async e=>{
  e.preventDefault();if(!user||!client){$("settingsStatus").textContent="Sign in to save your preferences.";return}
  const f=e.currentTarget,p=Object.fromEntries(new FormData(f).entries());
- p.user_id=user.id;p.memory_enabled=f.elements.memory_enabled.checked;p.transcript_consent_default=f.elements.transcript_consent_default.checked;
+ p.user_id=user.id;p.target_language_percent=Number(p.target_language_percent||25);p.memory_enabled=f.elements.memory_enabled.checked;p.transcript_consent_default=f.elements.transcript_consent_default.checked;
  $("settingsStatus").textContent="Saving…";const button=f.querySelector('button[type="submit"]');button.disabled=true;
  try{
   const r=await client.from("profiles").upsert(p,{onConflict:"user_id"}).select().single();if(r.error)throw r.error;profile=r.data;window.lenlangProfile=profile;
