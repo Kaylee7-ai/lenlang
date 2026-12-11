@@ -262,4 +262,4 @@ form.addEventListener("submit", async event => {
 
 renderAccountState();
 
-// Email verification uses a single-use confirmation link; no code-entry screen is required.
+// Email confirmation uses a single-use link; this replaces the old OTP verify screen.
