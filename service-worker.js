@@ -1,4 +1,4 @@
-const CACHE_NAME = "lenlang-shell-v12-language-routing";
+const CACHE_NAME = "lenlang-shell-v13-multilingual-routing";
 const APP_SHELL = [
   "./",
   "./index.html",
