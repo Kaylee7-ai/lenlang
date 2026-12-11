@@ -67,17 +67,47 @@ function sessionSettings(){
  const profile=window.lenlangProfile||{};
  let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}
  const target=profile.target_language||setup.target_language||localStorage.getItem("lenlang_learning_language")||"en";
- const support=profile.explanation_language||setup.explanation_language||"en";
+ const support=profile.explanation_language||setup.explanation_language||$("explanationLanguage")?.value||"en";
  const level=profile.proficiency||setup.proficiency||$("level")?.value||"Beginner";
  const percentages={complete_beginner:10,beginner:25,elementary:40,intermediate:60,upper_intermediate:75,advanced:90};
  const percent=Number(profile.target_language_percent??(percentages[level]??10));
- return {target_language:target,level,topic:$("topic")?.value||"Open conversation",correction_mode:profile.correction_mode||"gentle",explanation_language:support,target_language_percent:percent,personality:profile.personality||"friendly",explanation_level:profile.explanation_level||"simple",voice_speed:$("voiceSpeed")?.value||profile.voice_speed||"normal"};
+ return {target_language:target,level,learning_goal:profile.learning_goal||setup.learning_goal||"everyday_conversation",topic:$("topic")?.value||"Open conversation",correction_mode:$("correction")?.value||profile.correction_mode||"gentle",explanation_language:support,target_language_percent:percent,personality:profile.personality||"friendly",explanation_level:profile.explanation_level||"simple",voice_speed:$("voiceSpeed")?.value||profile.voice_speed||"normal"};
 }
 window.addEventListener("lenlang:first-setup-complete",e=>{
  const setup=e.detail||{};const locales={fr:"fr-FR",es:"es-ES",en:"en-US",de:"de-DE",it:"it-IT",pt:"pt-PT",ja:"ja-JP",ko:"ko-KR",zh:"zh-CN",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"};
  if(locales[setup.target_language])lang=locales[setup.target_language];
  if($("language")&&locales[setup.target_language])$("language").value=locales[setup.target_language];
 });
+function selectedLanguagePair(){
+ let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}
+ const profile=window.lenlangProfile||{};
+ return {target:profile.target_language||setup.target_language||localStorage.getItem("lenlang_learning_language")||"en",support:profile.explanation_language||setup.explanation_language||"en"};
+}
+function localeForCode(code){
+ const map={en:"en-US",fr:"fr-FR",es:"es-ES",de:"de-DE",it:"it-IT",pt:"pt-PT",ja:"ja-JP",ko:"ko-KR",zh:"zh-CN",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"};
+ return map[code]||code;
+}
+function syncTutorLanguageControls(){
+ const pair=selectedLanguagePair(),select=$("language"),support=$("explanationLanguage");
+ const targetLocale=localeForCode(pair.target);
+ if(select&&!Array.from(select.options).some(o=>o.value===targetLocale)){
+  const learn=$("learnLanguage"),opt=learn&&Array.from(learn.options).find(o=>o.value===pair.target);
+  const option=document.createElement("option");option.value=targetLocale;option.textContent=(opt?.textContent||pair.target)+" (selected course)";select.append(option);
+ }
+ if(select)select.value=targetLocale;
+ if(support)support.value=pair.support;
+ lang=targetLocale;
+}
+function mountTeachingLanguageControl(){
+ const targetLabel=$("language")?.closest("label");if(!targetLabel||$("explanationLanguage"))return;
+ const label=document.createElement("label");label.textContent="Teaching / explanation language";
+ const select=document.createElement("select");select.id="explanationLanguage";
+ const learn=$("learnLanguage");
+ if(learn){Array.from(learn.options).forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.textContent;select.append(opt)})}
+ if(!Array.from(select.options).some(o=>o.value==="en")){const o=document.createElement("option");o.value="en";o.textContent="English";select.prepend(o)}
+ label.append(select);targetLabel.insertAdjacentElement("afterend",label);
+ select.addEventListener("change",()=>{let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}setup.explanation_language=select.value;localStorage.setItem("lenlang_first_setup_v1",JSON.stringify(setup));window.lenlangProfile=window.lenlangProfile||{};window.lenlangProfile.explanation_language=select.value;});
+}
 async function connectRealtime(){
  const client=window.lenlangClient,cfg=window.LENLANG_CONFIG||{};
  if(!client||!cfg.supabaseUrl||!cfg.supabasePublishableKey)throw new Error("Please sign in before starting a live lesson.");
@@ -106,7 +136,7 @@ async function connectRealtime(){
 async function start(){
  if(active)return;
  if(!window.lenlangCurrentUser){window.dispatchEvent(new CustomEvent("lenlang:require-auth"));notify("Create an account or sign in to begin a live lesson.");return}
- lang=$("language").value;active=true;paused=false;seconds=0;conversation=[];$("roomTitle").textContent=names[lang]+" live conversation";
+ syncTutorLanguageControls();lang=$("language").value;active=true;paused=false;seconds=0;conversation=[];$("roomTitle").textContent=names[lang]+" live conversation";
  $("startBtn").disabled=true;$("startBtn").textContent="Connecting…";$("pauseBtn").disabled=true;$("endBtn").disabled=true;$("voiceHint").textContent="Starting your private live voice session…";state("connecting");
  try{await connectRealtime();$("startBtn").textContent="Session active";$("pauseBtn").disabled=false;$("endBtn").disabled=false;timer=setInterval(()=>{if(active&&!paused)seconds++;const m=String(Math.floor(seconds/60)).padStart(2,"0"),s=String(seconds%60).padStart(2,"0");if($("sessionTimer"))$("sessionTimer").textContent=m+":"+s},1000);if($("sessionTimer"))$("sessionTimer").textContent="00:00"}
  catch(error){stopRealtime();active=false;paused=false;$("startBtn").disabled=false;$("startBtn").textContent="♩  Start live session";$("pauseBtn").disabled=true;$("endBtn").disabled=true;state("error");$("voiceHint").textContent=error?.message||"Could not start live voice. Check your connection and microphone permission.";notify($("voiceHint").textContent)}
@@ -128,8 +158,9 @@ $("voiceVolumeSlider")?.addEventListener("input",e=>{const n=Number(e.target.val
 $("voiceVolume")?.addEventListener("change",e=>{const levels={quiet:.45,normal:.7,loud:.9,extra_loud:1};if($("voiceVolumeSlider"))$("voiceVolumeSlider").value=levels[e.target.value]});
 $("sendText")?.addEventListener("click",()=>{const value=$("textMessage").value.trim();if(!value||!realtimeConnected)return;$("textMessage").value="";addTranscript("user",value);sendRealtimeEvent({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:value}]}});sendRealtimeEvent({type:"response.create"})});
 $("textMessage")?.addEventListener("keydown",e=>{if(e.key==="Enter")$("sendText").click()});
+mountTeachingLanguageControl();syncTutorLanguageControls();window.addEventListener("lenlang:first-setup-complete",()=>{syncTutorLanguageControls();});window.addEventListener("lenlang:profile-ready",()=>{syncTutorLanguageControls();});
 $("startBtn").addEventListener("click",start);$("pauseBtn").addEventListener("click",pause);$("endBtn").addEventListener("click",()=>finish(true));
-$("language").addEventListener("change",()=>{if(!active)$("roomTitle").textContent=names[$("language").value]+" conversation space"});
+$("language").addEventListener("change",()=>{if(!active){lang=$("language").value;$("roomTitle").textContent=names[$("language").value]||$("language").selectedOptions[0]?.textContent||"Language";let setup={};try{setup=JSON.parse(localStorage.getItem("lenlang_first_setup_v1")||"{}")}catch(e){}const code=Object.keys({en:"en-US",fr:"fr-FR",es:"es-ES",de:"de-DE",it:"it-IT",pt:"pt-PT",ja:"ja-JP",ko:"ko-KR",zh:"zh-CN",ar:"ar-SA",hi:"hi-IN",sw:"sw-KE",tw:"tw-GH",gaa:"gaa-GH",ee:"ee-GH",ha:"ha-NG",yo:"yo-NG"}).find(k=>localeForCode(k)===$("language").value);if(code){setup.target_language=code;localStorage.setItem("lenlang_first_setup_v1",JSON.stringify(setup));window.lenlangProfile=window.lenlangProfile||{};window.lenlangProfile.target_language=code;$("learnLanguage")&&($("learnLanguage").value=code)}}});
 
 function renderWords(q=""){
  const el=$("wordGrid"),languageFilter=$("wordLanguageFilter"),statusFilter=$("wordStatusFilter");el.replaceChildren();
