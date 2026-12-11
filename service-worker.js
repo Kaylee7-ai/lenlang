@@ -1,10 +1,11 @@
-const CACHE_NAME = "lenlang-shell-v13-multilingual-routing";
+const CACHE_NAME = "lenlang-shell-v14-pair-curriculum";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./learning.js",
+  "./dynamic-curriculum.js",
   "./navigation.js",
   "./auth.js",
   "./cloud-sync.js",
