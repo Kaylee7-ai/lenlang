@@ -18,6 +18,7 @@ function init(){
  $("lessonBack")?.addEventListener("click",()=>{state.currentLesson=null;renderCourse();});
  $("quizExit")?.addEventListener("click",()=>{showArea("quizHome");});
  window.addEventListener("lenlang:auth",e=>{state.client=window.lenlangClient||null;state.user=e.detail?.user||null;loadLearning()});
+ window.addEventListener("lenlang:profile-ready",e=>{if(!localStorage.getItem("lenlang_learning_language")&&e.detail?.target_language){state.language=e.detail.target_language;const s=$("learnLanguage");if(s)s.value=state.language}loadLearning()});
  if(window.lenlangClient){state.client=window.lenlangClient;state.user=window.lenlangCurrentUser||null}
  loadLearning();
 }
