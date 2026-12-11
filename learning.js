@@ -51,7 +51,7 @@ async function loadLearning(){
  }catch(err){console.error("Learning centre:",err);const status=$("learningStatus");if(status)status.textContent="Learning content could not load. Please refresh and try again."}
  finally{state.busy=false}
 }
-function courseForLanguage(){return state.courses.find(c=>c.language_code===targetCode())}
+function courseForLanguage(){if(!localStorage.getItem("lenlang_learning_language")&&window.lenlangProfile?.target_language){state.language=window.lenlangProfile.target_language;const s=$("learnLanguage");if(s)s.value=state.language}return state.courses.find(c=>c.language_code===targetCode())}
 function lessonsForCourse(course){if(!course)return [];const unitIds=state.units.filter(u=>u.course_id===course.id).map(u=>u.id);return state.lessons.filter(l=>unitIds.includes(l.unit_id)).sort((a,b)=>a.sort_order-b.sort_order)}
 function completed(id){return state.progress[id]?.status==="completed"}
 function renderCourse(){
