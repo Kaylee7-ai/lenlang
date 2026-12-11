@@ -229,10 +229,8 @@ form.addEventListener("submit", async event => {
         say("Account created. Your profile is ready.");
       } else {
         form.elements.email.value = email;
-        setMode("verify");
-        form.elements.email.value = email;
         resendBtn.hidden = false;
-        say("A confirmation link has been sent. Open it from your email, then return here to sign in.");
+        say("A confirmation link has been sent. Open it from your email, then switch to Sign in here.");
       }
     } else if (mode === "login") {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -246,7 +244,12 @@ form.addEventListener("submit", async event => {
       if (error) throw error;
       say("If the address is registered, a password-reset email will arrive shortly.");
     }
-    form.reset();
+    if (mode === "signup" && !resendBtn.hidden) {
+      form.elements.password.value = "";
+      form.elements.passwordConfirm.value = "";
+    } else {
+      form.reset();
+    }
   } catch (error) {
     say(error.message || "Account request failed. Please try again.", true);
   } finally {
