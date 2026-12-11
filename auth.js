@@ -147,7 +147,8 @@ if (configured) {
   });
   client.auth.onAuthStateChange((event, session) => {
     currentUser = session?.user || null;
-    renderAccountState();
+    // Email verification is completed through the single-use confirmation link.
+renderAccountState();
     if (event === 'PASSWORD_RECOVERY') {
       layer.hidden = false;
       setMode('update');
