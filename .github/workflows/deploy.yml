@@ -41,6 +41,10 @@ jobs:
           grep -q 'speaking_comfort' cloud-sync.js
           grep -q 'enable row level security' supabase/migrations/202612110002_learning_content_quizzes_revision.sql
           grep -q 'learning_courses' supabase/migrations/202612110002_learning_content_quizzes_revision.sql
+          grep -q 'learning_scenarios' supabase/migrations/202612110004_expand_learning_features.sql
+          grep -q 'learning_vocabulary_reviews' supabase/migrations/202612110004_expand_learning_features.sql
+          grep -q 'learning_challenge_completions' supabase/migrations/202612110005_add_challenge_completion_and_spanish_scenarios.sql
+          grep -q 'learning_certificates' supabase/migrations/202612110004_expand_learning_features.sql
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
