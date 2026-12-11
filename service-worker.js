@@ -1,4 +1,4 @@
-const CACHE_NAME = "lenlang-shell-v7-discover";
+const CACHE_NAME = "lenlang-shell-v8-discover";
 const APP_SHELL = [
   "./",
   "./index.html",
