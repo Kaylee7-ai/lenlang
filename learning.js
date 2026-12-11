@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const STORE="lenlang_learning_v1";
-const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||"fr",courses:[],units:[],lessons:[],progress:{},attempts:[],currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
+const state={client:null,user:null,language:localStorage.getItem("lenlang_learning_language")||"fr",courses:[],units:[],lessons:[],progress:{},attempts:[],features:{scenarios:[],words:[],stories:[],culture:[],challenges:[],placement:[],reviews:[],cloudMistakes:[],certificates:[]},currentLesson:null,quiz:[],quizIndex:0,answers:[],quizSource:"centre",quizType:"mixed",busy:false};
 const langNames={fr:"French",es:"Spanish",en:"English",de:"German",it:"Italian",pt:"Portuguese",ja:"Japanese",ko:"Korean",zh:"Mandarin Chinese",ar:"Arabic",hi:"Hindi",sw:"Swahili",tw:"Twi",gaa:"Ga",ee:"Ewe",ha:"Hausa",yo:"Yoruba"};
 function local(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch(e){return {progress:{},attempts:[],mistakes:[]}}}
 function saveLocal(){const d=local();d.progress=state.progress;d.attempts=state.attempts.slice(-100);localStorage.setItem(STORE,JSON.stringify(d))}
@@ -11,7 +11,7 @@ function showToast(t){const el=$("toast");if(el){el.textContent=t;el.classList.a
 function targetCode(){return state.language}
 function setLanguage(code){state.language=code;localStorage.setItem("lenlang_learning_language",code);loadLearning()}
 function init(){
- document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.page==="learn")renderCourse();if(b.dataset.page==="quizzes")renderQuizHome();if(b.dataset.page==="revision")renderRevision()}));
+ document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.page==="learn")renderCourse();if(b.dataset.page==="explore")renderFeatureHub();if(b.dataset.page==="quizzes")renderQuizHome();if(b.dataset.page==="revision")renderRevision()}));
  const select=$("learnLanguage");if(select){select.value=state.language;select.addEventListener("change",()=>setLanguage(select.value))}
  $("quizStart")?.addEventListener("click",()=>startQuiz(null,$("quizFormat")?.value||"mixed"));
  $("revisionStart")?.addEventListener("click",startRevision);
@@ -34,12 +34,26 @@ async function loadLearning(){
    if(u.error)throw u.error;state.units=u.data||[];
    const l=await state.client.from("learning_lessons").select("*").order("sort_order");
    if(l.error)throw l.error;state.lessons=l.data||[];
+   const code=targetCode(),today=new Date().toISOString().slice(0,10);
+   const [sc,wod,stories,culture,challenges,placement]=await Promise.all([
+    state.client.from("learning_scenarios").select("*").eq("language_code",code).eq("is_published",true),
+    state.client.from("learning_words_of_day").select("*").eq("language_code",code).eq("publish_date",today).limit(1),
+    state.client.from("learning_stories").select("*").eq("language_code",code).eq("is_published",true),
+    state.client.from("learning_culture_lessons").select("*").eq("language_code",code).eq("is_published",true),
+    state.client.from("learning_daily_challenges").select("*").eq("language_code",code).eq("challenge_date",today).limit(1),
+    state.client.from("learning_placement_questions").select("*").eq("language_code",code).order("sort_order")
+   ]);
+   state.features.scenarios=sc.data||[];state.features.words=wod.data||[];state.features.stories=stories.data||[];state.features.culture=culture.data||[];state.features.challenges=challenges.data||[];state.features.placement=placement.data||[];
    if(state.user){
-    const [p,a]=await Promise.all([
+    const [p,a,reviews,mistakes,certificates]=await Promise.all([
      state.client.from("lesson_progress").select("*").eq("user_id",state.user.id),
-     state.client.from("quiz_attempts").select("*").eq("user_id",state.user.id).order("created_at",{ascending:false}).limit(60)
+     state.client.from("quiz_attempts").select("*").eq("user_id",state.user.id).order("created_at",{ascending:false}).limit(60),
+     state.client.from("learning_vocabulary_reviews").select("*").eq("user_id",state.user.id).order("due_at"),
+     state.client.from("learning_mistakes").select("*").eq("user_id",state.user.id).eq("resolved",false).order("due_at"),
+     state.client.from("learning_certificates").select("*").eq("user_id",state.user.id)
     ]);
     if(p.error)throw p.error;if(a.error)throw a.error;
+    state.features.reviews=reviews.data||[];state.features.cloudMistakes=mistakes.data||[];state.features.certificates=certificates.data||[];
     state.progress={};(p.data||[]).forEach(x=>state.progress[x.lesson_id]=x);
     state.attempts=a.data||[];
    }else{
@@ -48,7 +62,7 @@ async function loadLearning(){
   }else{
    const d=local();state.progress=d.progress||{};state.attempts=d.attempts||[];
   }
-  renderCourse();renderQuizHome();renderRevision();renderLearningStats();
+  renderCourse();renderQuizHome();renderRevision();renderLearningStats();renderFeatureHub();
  }catch(err){console.error("Learning centre:",err);const status=$("learningStatus");if(status)status.textContent="Learning content could not load. Please refresh and try again."}
  finally{state.busy=false}
 }
@@ -76,12 +90,14 @@ function renderCourse(){
  });
 }
 function speak(text,lang){if(!("speechSynthesis" in window)){showToast("Audio playback is not supported by this browser.");return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang==="fr"?"fr-FR":lang==="es"?"es-ES":"en-US";u.rate=.82;speechSynthesis.speak(u)}
-function saveVocabulary(v){
+async function saveVocabulary(v){
  const data=window.lenlangLocalData?.();if(!data||!window.lenlangReplaceData){showToast("Open your vocabulary bank to save this expression.");return}
  const language=langNames[targetCode()]||targetCode();
  if((data.words||[]).some(w=>w.word===v.term&&w.language===language)){showToast("That expression is already in your word bank.");return}
  data.words=data.words||[];data.words.unshift({id:crypto.randomUUID(),word:v.term,meaning:v.meaning||"Meaning to review",language,example_sentence:v.example||null,pronunciation:v.pronunciation||null,review_status:"new",learned_at:new Date().toISOString()});
- window.lenlangReplaceData(data);window.dispatchEvent(new CustomEvent("lenlang:data-changed",{detail:data}));showToast("Saved to your vocabulary bank.");
+ window.lenlangReplaceData(data);window.dispatchEvent(new CustomEvent("lenlang:data-changed",{detail:data}));
+ if(state.user&&state.client){const r=await state.client.from("learning_vocabulary_reviews").upsert({user_id:state.user.id,language_code:targetCode(),term:v.term,meaning:v.meaning||"",example:v.example||null,due_at:new Date().toISOString(),interval_days:0,ease_factor:2.5,repetitions:0},{onConflict:"user_id,language_code,term"});if(r.error)console.warn("Spaced repetition sync:",r.error)}
+ showToast("Saved. Lenlang will bring it back for review.");
 }
 function openLesson(lesson){
  state.currentLesson=lesson;const c=lesson.content||{},wrap=$("lessonArea");wrap.replaceChildren();showArea("lessonArea");
@@ -160,6 +176,7 @@ async function finishQuiz(){
  }
  state.attempts.unshift(attempt);
  const missed=state.answers.filter(a=>!a.correct);const d=local();d.mistakes=(d.mistakes||[]).concat(missed.map(m=>({...m,created_at:new Date().toISOString()}))).slice(-100);localStorage.setItem(STORE,JSON.stringify(d));
+ if(state.user&&state.client&&missed.length){for(const m of missed){const key=targetCode()+"|"+(m.question||"").slice(0,180);const r=await state.client.from("learning_mistakes").upsert({user_id:state.user.id,language_code:targetCode(),question_key:key,question_data:m.question_data||{prompt:m.question},explanation:m.explanation||"",due_at:new Date().toISOString(),resolved:false},{onConflict:"user_id,question_key"});if(r.error)console.warn("Mistake notebook sync:",r.error)}}
  if(state.quizLesson){
   const old=state.progress[state.quizLesson.id]||{};const p={user_id:state.user?.id,lesson_id:state.quizLesson.id,status:passed?"completed":"started",best_score:Math.max(Number(old.best_score)||0,score),attempts:(Number(old.attempts)||0)+1,completed_at:passed?new Date().toISOString():old.completed_at||null,updated_at:new Date().toISOString()};
   state.progress[state.quizLesson.id]=p;
@@ -170,7 +187,7 @@ async function finishQuiz(){
  result.append(node("p","muted",passed?(state.quizLesson?"Excellent work. You have unlocked the next lesson.":"Great practice. Keep building your skills."):"You need 70% to pass this lesson. Review the explanations and try again."));
  const actions=node("div","quiz-result-actions");const again=node("button","secondary","Try another quiz");again.addEventListener("click",()=>startQuiz(null,"mixed"));const back=node("button","primary","Back to learning");back.addEventListener("click",()=>{if(state.quizLesson){renderCourse()}else showArea("quizHome")});actions.append(again,back);result.append(actions);
 }
-function reviewItems(){const d=local(),localItems=d.mistakes||[],cloudItems=state.attempts.flatMap(a=>Array.isArray(a.answers)?a.answers:[]).filter(a=>!a.correct&&a.question_data).map(a=>({...a,created_at:a.created_at||new Date().toISOString()}));const all=localItems.concat(cloudItems);const seen=new Set();return all.filter(m=>{const key=(m.question||"")+"|"+(m.lesson_id||"");if(seen.has(key))return false;seen.add(key);return Boolean(m.question_data)})}
+function reviewItems(){const d=local(),localItems=d.mistakes||[],cloudItems=(state.features.cloudMistakes||[]).map(a=>({question:a.question_data?.prompt||a.question_data?.question,question_data:a.question_data,explanation:a.explanation,created_at:a.created_at,cloud_id:a.id})).concat(state.attempts.flatMap(a=>Array.isArray(a.answers)?a.answers:[]).filter(a=>!a.correct&&a.question_data).map(a=>({...a,created_at:a.created_at||new Date().toISOString()})));const all=localItems.concat(cloudItems);const seen=new Set();return all.filter(m=>{const key=(m.question||"")+"|"+(m.lesson_id||"");if(seen.has(key))return false;seen.add(key);return Boolean(m.question_data)})}
 function renderRevision(){
  const el=$("revisionArea");if(!el)return;el.replaceChildren();const mistakes=reviewItems();
  const card=node("div","revision-summary");card.append(node("p","eyebrow","SMART REVIEW"),node("h2","",mistakes.length+" items to revisit"),node("p","muted",mistakes.length?"Your missed answers are collected here so you can practise them again.":"No missed answers yet. Complete a quiz and Lenlang will build your personal review list."));
@@ -183,6 +200,49 @@ function startRevision(){
  if(!qs.length){showToast("Your older mistakes need a new quiz attempt to create review questions.");return}
  state.quiz=qs;state.quizIndex=0;state.answers=[];state.quizSource="revision";state.quizLesson=null;state.quizType="revision";renderQuestion();showArea("quizPlay");
 }
+
+function featureCard(title,eyebrow,body,action,label){const card=node("article","feature-card");card.append(node("p","eyebrow",eyebrow),node("h3","",title),node("p","",body));if(action){const b=node("button","secondary",label||"Explore");b.type="button";b.addEventListener("click",action);card.append(b)}return card}
+function renderFeatureHub(){
+ const el=$("featureHub");if(!el)return;el.replaceChildren();const code=targetCode(),name=langNames[code]||code,f=state.features||{};
+ const intro=node("div","feature-intro");intro.append(node("p","eyebrow",name.toUpperCase()+" · YOUR PERSONAL LEARNING TOOLKIT"),node("h2","","A smarter way to keep improving"),node("p","muted","All learning tools are part of the free learning path. The AI Tutor is separate."));
+ const grid=node("div","feature-grid");el.append(intro,grid);
+ (f.scenarios||[]).forEach(s=>grid.append(featureCard(s.title,s.category+" · "+s.level,s.content?.goal||"Practise an everyday situation.",()=>showScenario(s),"Practise scenario →")));
+ const word=(f.words||[])[0];if(word)grid.append(featureCard("Word of the day","TODAY'S WORD · "+word.term,word.pronunciation+" · "+word.meaning,()=>showWord(word),"Learn today's word →"));
+ (f.stories||[]).forEach(s=>grid.append(featureCard(s.title,"STORY · "+s.cefr_level,s.story_text.slice(0,110)+"…",()=>showStory(s),"Read story →")));
+ (f.culture||[]).forEach(c=>grid.append(featureCard(c.title,"CULTURE · "+c.region,c.content?.explanation||"Explore language and culture.",()=>showCulture(c),"Explore culture →")));
+ const challenge=(f.challenges||[])[0],date=new Date().toISOString().slice(0,10),done=localStorage.getItem("lenlang_challenge_"+code+"_"+date)==="done";
+ if(challenge)grid.append(featureCard(challenge.title,"DAILY CHALLENGE · "+challenge.reward_points+" POINTS",challenge.instructions,()=>{localStorage.setItem("lenlang_challenge_"+code+"_"+date,"done");renderFeatureHub();showToast("Challenge completed. Great consistency!")},done?"Completed ✓":"I completed it →"));
+ const due=(f.reviews||[]).filter(r=>new Date(r.due_at)<=new Date()).length;
+ grid.append(featureCard("Spaced repetition","SMART VOCABULARY",due+" words are due for review. Words return at increasing intervals as you remember them.",startVocabularyReview,"Review due words →"));
+ grid.append(featureCard("Placement assessment","FIND YOUR STARTING LEVEL",(f.placement||[]).length+" short questions estimate your starting point. This is not an official exam.",startPlacement,"Take placement check →"));
+ const course=courseForLanguage(),ls=lessonsForCourse(course),doneCount=ls.filter(l=>completed(l.id)).length,mistakes=(f.cloudMistakes||[]).length;
+ grid.append(featureCard("Personal study plan","YOUR NEXT STEPS",doneCount+" of "+ls.length+" lessons completed · "+mistakes+" questions to revisit.",showStudyPlan,"Build my study plan →"));
+ const canCert=Boolean(course&&ls.length&&doneCount===ls.length);
+ grid.append(featureCard("Course certificate","CELEBRATE YOUR PROGRESS",canCert?"You completed every published lesson in this course.":"Complete every published lesson to unlock a certificate.",canCert?()=>issueCertificate(course):null,canCert?"Generate certificate →":"Certificate locked"));
+}
+function featureDetail(title,eyebrow){const el=$("featureHub");el.replaceChildren();const back=node("button","text-button","← Back to Discover");back.addEventListener("click",renderFeatureHub);el.append(back,node("p","eyebrow",eyebrow),node("h2","",title));return el}
+function showScenario(s){const el=featureDetail(s.title,s.category+" · "+s.level),c=s.content||{};el.append(node("p","muted",c.goal||"Practise this situation."));(c.dialogue||[]).forEach(line=>{const row=node("div","scenario-line");row.append(node("strong","",line.speaker),node("p","",line.text),node("small","",line.translation||""));const b=node("button","audio-button","▶ Listen");b.addEventListener("click",()=>speak(line.text,targetCode()));row.append(b);el.append(row)});const box=node("section","feature-detail-panel");box.append(node("h3","","Useful phrases"));(c.phrases||[]).forEach(p=>box.append(node("p","",p.term+" — "+p.meaning)));el.append(box,node("p","",c.task||"Try using these phrases in your own response."))}
+function showWord(w){const el=featureDetail("Word of the day","DAILY VOCABULARY");el.append(node("h2","",w.term),node("p","", "Pronunciation: "+w.pronunciation),node("p","",w.meaning));(w.examples||[]).forEach(x=>{el.append(node("p","",x.target),node("small","muted",x.translation));const b=node("button","audio-button","▶ Listen");b.addEventListener("click",()=>speak(x.target,targetCode()));el.append(b)});(w.quiz||[]).forEach(q=>{el.append(node("h3","",q.prompt));q.options.forEach((o,i)=>{const b=node("button","quiz-option",o);b.addEventListener("click",()=>{showToast(i===q.answer?"Correct!":"Not quite. Read the meaning again.");b.disabled=true});el.append(b)})})}
+function showStory(s){const el=featureDetail(s.title,"STORY · "+s.cefr_level);el.append(node("p","reading-text",s.story_text));const box=node("section","feature-detail-panel");box.append(node("h3","","Story vocabulary"));(s.glossary||[]).forEach(v=>box.append(node("p","",v.term+" — "+v.meaning)));el.append(box);(s.questions||[]).forEach(q=>{el.append(node("h3","",q.prompt));q.options.forEach((o,i)=>{const b=node("button","quiz-option",o);b.addEventListener("click",()=>showToast(i===q.answer?"Correct — well read!":"Try reading the story once more."));el.append(b)})})}
+function showCulture(c){const el=featureDetail(c.title,"CULTURE · "+c.region);el.append(node("p","reading-text",c.content?.explanation||""));(c.content?.examples||[]).forEach(x=>el.append(node("p","",x.target),node("small","muted",x.translation)));const note=node("div","feature-detail-panel");note.append(node("strong","","Remember"),node("p","",c.content?.note||"Regional usage varies."));el.append(note)}
+function startPlacement(){
+ const qs=state.features.placement||[];if(!qs.length){showToast("Placement questions are being prepared for this language.");return}
+ const el=featureDetail("Find your starting level","PLACEMENT CHECK"),answers=[];let n=0;
+ function step(){el.querySelectorAll(".placement-question").forEach(x=>x.remove());if(n>=qs.length){const score=answers.filter(a=>a.correct).length,ratio=score/qs.length,level=ratio<.35?"A1":ratio<.6?"A2":ratio<.82?"B1":"B2";el.append(node("h3","", "Suggested starting point: "+level),node("p","",score+" of "+qs.length+" correct. This is an informal guide, and future lessons can refine it."));if(state.user&&state.client)state.client.from("learning_placement_results").upsert({user_id:state.user.id,language_code:targetCode(),assessed_level:level,score,total_questions:qs.length,answers}).then(r=>{if(r.error)console.warn(r.error)});return}
+ const q=qs[n],box=node("section","placement-question feature-detail-panel");box.append(node("small","eyebrow",q.cefr_level+" · "+(n+1)+" OF "+qs.length),node("h3","",q.prompt));q.options.forEach((o,i)=>{const b=node("button","quiz-option",o);b.addEventListener("click",()=>{answers.push({id:q.id,correct:i===q.correct_index,selected:i});n++;step()});box.append(b)});el.append(box)}
+ step()
+}
+function startVocabularyReview(){
+ const due=(state.features.reviews||[]).filter(r=>new Date(r.due_at)<=new Date());if(!due.length){showToast("No words are due. Save vocabulary from a lesson to build your review deck.");return}
+ const el=featureDetail("Vocabulary review","SPACED REPETITION");let i=0;
+ function step(){el.querySelectorAll(".review-current").forEach(x=>x.remove());if(i>=due.length){el.append(node("p","","Review complete. Well done!"));return}
+ const w=due[i],box=node("section","feature-detail-panel review-current");box.append(node("h3","",w.term),node("p","",w.meaning));if(w.example)box.append(node("small","muted",w.example));box.append(node("p","muted","How well did you remember it?"));
+ [["Again","again"],["Hard","hard"],["Good","good"],["Easy","easy"]].forEach(([label,grade])=>{const b=node("button","secondary",label);b.addEventListener("click",async()=>{const days=grade==="again"?1:grade==="hard"?2:grade==="good"?Math.max(3,(w.interval_days||0)*2):Math.max(7,(w.interval_days||0)*3),reps=grade==="again"?0:(w.repetitions||0)+1,patch={interval_days:days,repetitions:reps,ease_factor:Math.max(1.3,(w.ease_factor||2.5)+(grade==="easy"?.15:grade==="hard"?-.15:0)),last_grade:grade,due_at:new Date(Date.now()+days*86400000).toISOString(),updated_at:new Date().toISOString()};if(state.user&&state.client){const r=await state.client.from("learning_vocabulary_reviews").update(patch).eq("id",w.id).eq("user_id",state.user.id);if(r.error)console.warn(r.error)}Object.assign(w,patch);i++;step()});box.append(b)}el.append(box)}
+ step()
+}
+function showStudyPlan(){const el=featureDetail("Your personal study plan","RECOMMENDED NEXT STEPS"),course=courseForLanguage(),ls=lessonsForCourse(course),next=ls.find(l=>!completed(l.id)),mistakes=state.features.cloudMistakes||[],due=(state.features.reviews||[]).filter(r=>new Date(r.due_at)<=new Date()),tasks=[];if(next)tasks.push("Continue with: "+next.title);if(mistakes.length)tasks.push("Revisit "+mistakes.length+" questions in your mistake notebook.");if(due.length)tasks.push("Review "+due.length+" vocabulary items due today.");if(!tasks.length)tasks.push("Try a real-life scenario, read a story or take a mixed quiz.");tasks.forEach((t,i)=>{const row=node("div","study-plan-task");row.append(node("strong","",String(i+1).padStart(2,"0")),node("p","",t));el.append(row)})}
+async function issueCertificate(course){const code="LEN-"+course.language_code.toUpperCase()+"-"+crypto.randomUUID().slice(0,8).toUpperCase();let record={certificate_code:code,issued_at:new Date().toISOString()};if(state.user&&state.client){const r=await state.client.from("learning_certificates").upsert({user_id:state.user.id,course_id:course.id,certificate_code:code},{onConflict:"user_id,course_id"}).select().single();if(r.error){showToast("Could not save the certificate.");return}record=r.data}const el=featureDetail("Certificate of completion","LENLANG · COURSE RECOGNITION");el.classList.add("certificate-print");el.append(node("h2","",course.title),node("p","",course.language_name+" · "+course.cefr_level),node("p","", "Completed "+new Date(record.issued_at).toLocaleDateString()),node("p","", "Certificate code: "+record.certificate_code),node("p","certificate-disclaimer","This recognises completion of a Lenlang learning course. It is not an official language qualification or accredited examination result."));const b=node("button","primary","Print certificate");b.addEventListener("click",()=>window.print());el.append(b)}
+
 function renderLearningStats(){
  const course=courseForLanguage(),courseLessons=lessonsForCourse(course),total=courseLessons.length,done=courseLessons.filter(l=>completed(l.id)).length;
  if($("learnCompleted"))$("learnCompleted").textContent=done;
