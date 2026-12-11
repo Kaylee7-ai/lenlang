@@ -206,9 +206,9 @@ function startRevision(){
 async function completeDailyChallenge(challenge,code,date){
  localStorage.setItem("lenlang_challenge_"+code+"_"+date,"done");
  if(state.user&&state.client){
-  const r=await state.client.from("learning_challenge_completions").upsert({user_id:state.user.id,challenge_id:challenge.id},{onConflict:"user_id,challenge_id"});
+  const r=await state.client.from("learning_challenge_completions").upsert({user_id:state.user.id,challenge_id:challenge.id,challenge_date:date},{onConflict:"user_id,challenge_id,challenge_date"});
   if(r.error){showToast("Saved on this device; account sync needs attention.");console.warn(r.error)}
-  else state.features.challengeCompletions.push({challenge_id:challenge.id});
+  else state.features.challengeCompletions.push({challenge_id:challenge.id,challenge_date:date});
  }
  renderFeatureHub();showToast("Daily challenge completed. Great consistency!");
 }
@@ -221,7 +221,7 @@ function renderFeatureHub(){
  const word=(f.words||[])[0];if(word)grid.append(featureCard("Word of the day","TODAY'S WORD · "+word.term,word.pronunciation+" · "+word.meaning,()=>showWord(word),"Learn today's word →"));
  (f.stories||[]).forEach(s=>grid.append(featureCard(s.title,"STORY · "+s.cefr_level,s.story_text.slice(0,110)+"…",()=>showStory(s),"Read story →")));
  (f.culture||[]).forEach(c=>grid.append(featureCard(c.title,"CULTURE · "+c.region,c.content?.explanation||"Explore language and culture.",()=>showCulture(c),"Explore culture →")));
- const challenge=(f.challenges||[])[0],date=new Date().toISOString().slice(0,10),done=localStorage.getItem("lenlang_challenge_"+code+"_"+date)==="done"||(f.challengeCompletions||[]).some(x=>x.challenge_id===challenge?.id);
+ const challenge=(f.challenges||[])[0],date=new Date().toISOString().slice(0,10),done=localStorage.getItem("lenlang_challenge_"+code+"_"+date)==="done"||(f.challengeCompletions||[]).some(x=>x.challenge_id===challenge?.id&&x.challenge_date===date);
  if(challenge)grid.append(featureCard(challenge.title,"DAILY CHALLENGE · "+challenge.reward_points+" POINTS",challenge.instructions,()=>completeDailyChallenge(challenge,code,date),done?"Completed ✓":"I completed it →"));
  const due=(f.reviews||[]).filter(r=>new Date(r.due_at)<=new Date()).length;
  grid.append(featureCard("Spaced repetition","SMART VOCABULARY",due+" words are due for review. Words return at increasing intervals as you remember them.",startVocabularyReview,"Review due words →"));
