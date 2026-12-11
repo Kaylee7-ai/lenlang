@@ -182,7 +182,7 @@ function startRevision(){
  state.quiz=qs;state.quizIndex=0;state.answers=[];state.quizSource="revision";state.quizLesson=null;state.quizType="revision";renderQuestion();showArea("quizPlay");
 }
 function renderLearningStats(){
- const total=state.lessons.length,done=Object.values(state.progress).filter(p=>p.status==="completed").length;
+ const course=courseForLanguage(),courseLessons=lessonsForCourse(course),total=courseLessons.length,done=courseLessons.filter(l=>completed(l.id)).length;
  if($("learnCompleted"))$("learnCompleted").textContent=done;
  if($("learnTotal"))$("learnTotal").textContent=total;
  if($("learnQuizCount"))$("learnQuizCount").textContent=state.attempts.length;
