@@ -1,4 +1,4 @@
-const CACHE_NAME = "lenlang-shell-v10-onboarding";
+const CACHE_NAME = "lenlang-shell-v11-onboarding";
 const APP_SHELL = [
   "./",
   "./index.html",
